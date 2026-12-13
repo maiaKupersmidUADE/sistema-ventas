@@ -37,6 +37,8 @@ jobs:
         run: npm run test:api
       - name: Apply migrations to isolated browser-test D1
         run: npx wrangler d1 migrations apply gestion-comercios-browser-test --local --config backend/wrangler.browser-test.toml
+      - name: Reset local test data before browser run
+        run: npx wrangler d1 execute gestion-comercios-browser-test --local --config backend/wrangler.browser-test.toml --file backend/tests/reset_local_test_data.sql
       - name: Install Chromium for browser tests
         run: npx playwright install --with-deps chromium
       - name: Run browser end-to-end smoke test
