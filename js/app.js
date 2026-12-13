@@ -11,6 +11,9 @@ let products = [
 let cart = [], sales = [], cashHistory = [], withdrawals = [], cat = "Todos", editing = null, cashOpen = true, nextId = 13, nextSaleId = 1, openingCash = 20000;
 let currentShift = { shift: "Día", opened: new Date().toLocaleString("es-AR"), openingCash, sales: [], withdrawals: [] };
 const pm = new bootstrap.Modal($("productModal")), paym = new bootstrap.Modal($("payModal"));
+const accessModal = new bootstrap.Modal($("productAccessModal")), cashDetailModal = new bootstrap.Modal($("cashDetailModal"));
+const PRODUCT_PASSWORD = "lucasmaia";
+let productsUnlocked = false, pendingProductNavigation = null;
 const toast = new bootstrap.Toast($("toast"));
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function note(s) { $("toastText").textContent = s; toast.show(); }
@@ -69,19 +72,70 @@ function renderCash() {
     renderCart();
 }
 function renderHistory() {
-    let allSales = [...sales].reverse();
-    $("historyCount").textContent = sales.filter(s => s.status !== "Anulada").length;
-    $("historyTotal").textContent = money(sales.filter(s => s.status !== "Anulada").reduce((s, x) => s + x.total, 0));
-    $("historyRows").innerHTML = allSales.map(s => `<tr><td>#${String(s.id).padStart(4, "0")}</td><td>${s.date}</td><td>${esc(s.method)}</td><td>${s.qty}</td><td><span class="chip ${s.status === "Anulada" ? "chip-cancelled" : ""}">${s.status}</span></td><td class="text-end">${money(s.total)} ${s.status !== "Anulada" ? `<button class="action del" data-void="${s.id}">Anular</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="6" class="text-center text-secondary p-4">Todavía no hay comandas registradas.</td></tr>';
-    $("cashHistoryRows").innerHTML = [...cashHistory].reverse().map(c => `<tr><td>${esc(c.shift)}</td><td>${c.opened}</td><td>${c.closed}</td><td>${c.salesCount}</td><td>${c.voidCount}</td><td>${money(c.total)}</td><td>${money(c.finalCash)}</td></tr>`).join("") || '<tr><td colspan="7" class="text-center text-secondary p-4">Todavía no hay cajas cerradas.</td></tr>';
+    let rows = [...cashHistory].reverse().map((c, index) => {
+        let id = cashHistory.length - index;
+        return `<tr><td>${esc(c.shift)}</td><td>${c.opened}</td><td>${c.closed}</td><td>${c.salesCount}</td><td>${c.voidCount}</td><td>${money(c.total)}</td><td>${money(c.finalCash)}</td><td class="text-end"><button class="action" data-cash-details="${id}">Ver detalles</button></td></tr>`;
+    });
+    if (currentShift && cashOpen) {
+        rows.unshift(`<tr><td>${esc(currentShift.shift)} <span class="chip">Abierta</span></td><td>${currentShift.opened}</td><td>—</td><td>${currentShift.sales.length}</td><td>${currentShift.sales.filter(s => s.status === "Anulada").length}</td><td>${money(activeSales().reduce((sum, s) => sum + s.total, 0))}</td><td>${money(cashInHand())}</td><td class="text-end"><button class="action" data-cash-details="current">Ver detalles</button></td></tr>`);
+    }
+    $("cashHistoryRows").innerHTML = rows.join("") || '<tr><td colspan="8" class="text-center text-secondary p-4">Todavía no hay cajas registradas.</td></tr>';
+}
+function showCashDetails(c) {
+    if (!c) return;
+    $("cashDetailTitle").textContent = `Caja ${c.shift} · ${c.closed ? "Cerrada" : "Abierta"}`;
+    let sold = c.sales || [];
+    let saleMarkup = sold.length ? sold.map(s => `
+        <article class="sale-detail">
+            <div class="sale-detail-head"><strong>Comanda #${String(s.id).padStart(4, "0")}</strong><span class="chip ${s.status === "Anulada" ? "chip-cancelled" : ""}">${esc(s.status)}</span></div>
+            <small class="text-secondary">${esc(s.date)} · ${esc(s.method)}</small>
+            <div class="sale-lines">${s.lines.map(line => `<p><span>${esc(line.name)} × ${line.qty} <small>(${money(line.price)} c/u)</small></span><b>${money(line.price * line.qty)}</b></p>`).join("")}</div>
+            <p>Subtotal <b>${money(s.subtotal)}</b></p><p>Descuento <b>− ${money(s.discount)}</b></p><p>Adicional <b>${money(s.extra)}</b></p>
+            <p class="sale-total">Total <strong>${money(s.total)}</strong></p>
+            <p>Medio de pago <b>${esc(s.method)}</b></p>
+            <p>Importe recibido <b>${money(s.received || s.total)}</b></p>
+            <p>Vuelto <b>${money(s.change || 0)}</b></p>
+        </article>`).join("") : '<p class="text-secondary">Esta caja todavía no tiene ventas.</p>';
+    let withdrawalsList = c.withdrawals?.length ? c.withdrawals.map(w => `<p><span>${esc(w.date)} · ${esc(w.reason)}</span><b>${money(w.amount)}</b></p>`).join("") : '<p class="text-secondary">No hubo retiros de dinero.</p>';
+    $("cashDetailContent").innerHTML = `
+        <div class="cash-detail-summary">
+            <div><small>Apertura</small><b>${esc(c.opened)}</b></div><div><small>Cierre</small><b>${c.closed ? esc(c.closed) : "En curso"}</b></div>
+            <div><small>Plata inicial</small><b>${money(c.openingCash)}</b></div><div><small>Ventas</small><b>${money(c.total ?? activeSales().reduce((sum, s) => sum + s.total, 0))}</b></div>
+            <div><small>Efectivo final</small><b>${money(c.finalCash ?? cashInHand())}</b></div>
+        </div>
+        <h3 class="detail-heading">Comandas de esta caja</h3>${saleMarkup}
+        <h3 class="detail-heading">Retiros de efectivo</h3><div class="withdrawal-list">${withdrawalsList}</div>`;
+    cashDetailModal.show();
 }
 function all() { renderProducts(); renderCart(); renderManage(); renderCash(); renderHistory(); }
-document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => {
-    document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + b.dataset.view));
-    document.querySelectorAll(".nav-link").forEach(n => n.classList.toggle("active", n === b));
-    $("crumb").textContent = b.textContent.trim() + " / " + (b.dataset.view === "ventas" ? "Nueva venta" : b.textContent.trim());
+function navigateTo(viewName, button) {
+    document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + viewName));
+    document.querySelectorAll(".nav-link").forEach(n => n.classList.toggle("active", n === button));
+    $("crumb").textContent = button.textContent.trim() + " / " + (viewName === "ventas" ? "Nueva venta" : button.textContent.trim());
     renderHistory();
+}
+document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => {
+    if (b.dataset.view === "productos" && !productsUnlocked) {
+        pendingProductNavigation = b;
+        $("productPassword").value = "";
+        $("productPasswordError").hidden = true;
+        accessModal.show();
+        return;
+    }
+    if (b.dataset.view !== "productos") productsUnlocked = false;
+    navigateTo(b.dataset.view, b);
 });
+$("productAccessForm").onsubmit = e => {
+    e.preventDefault();
+    if ($("productPassword").value !== PRODUCT_PASSWORD) {
+        $("productPasswordError").hidden = false;
+        $("productPassword").focus();
+        return;
+    }
+    productsUnlocked = true;
+    accessModal.hide();
+    if (pendingProductNavigation) navigateTo("productos", pendingProductNavigation);
+};
 $("filters").onclick = e => {
     let b = e.target.closest("[data-cat]"); if (!b) return;
     cat = b.dataset.cat;
@@ -148,6 +202,9 @@ $("productForm").onsubmit = e => {
 $("checkout").onclick = () => {
     if (cart.some(x => x.qty > products.find(p => p.id === x.id).stock)) return note("Revisá el stock disponible antes de cobrar.");
     $("payTotal").textContent = money(total()); $("received").value = ""; $("method").value = "Efectivo";
+    $("discount").value = "0"; $("discountOther").value = ""; $("discountOther").hidden = true;
+    $("extra").value = "0"; $("extraOther").value = ""; $("extraOther").hidden = true; renderCart();
+    $("payTotal").textContent = money(total());
     $("received").disabled = false; $("change").textContent = money(0); paym.show();
 };
 function change() { let n = Number($("received").value) || 0; $("change").textContent = money(Math.max(0, n - total())); }
@@ -158,7 +215,7 @@ $("payForm").onsubmit = e => {
     let method = $("method").value, amount = Number($("received").value) || 0, finalTotal = total();
     if (method === "Efectivo" && amount < finalTotal) return note("El importe recibido no alcanza para cubrir el total.");
     if (cart.some(x => x.qty > products.find(p => p.id === x.id).stock)) return note("El stock cambió. Revisá el pedido.");
-    let sale = { id: nextSaleId++, date: new Date().toLocaleString("es-AR"), method, subtotal: subtotal(), discount: discountValue(), extra: extraValue(), total: finalTotal, qty: cart.reduce((s, p) => s + p.qty, 0), lines: cart.map(x => ({ ...x })), status: "Confirmada", shift: currentShift.shift };
+    let sale = { id: nextSaleId++, date: new Date().toLocaleString("es-AR"), method, received: method === "Efectivo" ? amount : finalTotal, change: method === "Efectivo" ? Math.max(0, amount - finalTotal) : 0, subtotal: subtotal(), discount: discountValue(), extra: extraValue(), total: finalTotal, qty: cart.reduce((s, p) => s + p.qty, 0), lines: cart.map(x => ({ ...x })), status: "Confirmada", shift: currentShift.shift };
     sale.lines.forEach(line => { products.find(p => p.id === line.id).stock -= line.qty; });
     sales.push(sale); currentShift.sales.push(sale);
     let shouldPrint = $("print").checked;
@@ -187,17 +244,21 @@ $("openingCash").onchange = () => {
 };
 $("withdrawAction").onclick = () => {
     let amount = Number($("withdrawAmount").value), reason = $("withdrawReason").value.trim();
-    if (!amount || amount < 1 || !reason) return note("Ingresá un importe y un motivo obligatorio.");
+    $("withdrawError").hidden = true;
+    $("withdrawReason").classList.remove("is-invalid");
+    if (!amount || amount < 1) { note("Ingresá un importe válido para el retiro."); $("withdrawAmount").classList.add("is-invalid"); return; }
+    $("withdrawAmount").classList.remove("is-invalid");
+    if (!reason) { $("withdrawError").hidden = false; $("withdrawReason").classList.add("is-invalid"); $("withdrawReason").focus(); return; }
     if (amount > cashInHand()) return note("El retiro supera el efectivo disponible en caja.");
     let withdrawal = { amount, reason, date: new Date().toLocaleString("es-AR") };
     currentShift.withdrawals.push(withdrawal); withdrawals.push(withdrawal);
-    $("withdrawAmount").value = ""; $("withdrawReason").value = ""; renderCash(); note("Retiro registrado.");
+    $("withdrawAmount").value = ""; $("withdrawReason").value = ""; $("withdrawError").hidden = true; $("withdrawReason").classList.remove("is-invalid"); renderCash(); note("Retiro registrado.");
 };
 $("cashAction").onclick = () => {
     if (cashOpen) {
         if (!confirm("¿Confirmás el cierre de caja?")) return;
         let closedAt = new Date().toLocaleString("es-AR"), done = activeSales();
-        cashHistory.push({ shift: currentShift.shift, opened: currentShift.opened, closed: closedAt, salesCount: currentShift.sales.length, voidCount: currentShift.sales.filter(s => s.status === "Anulada").length, total: done.reduce((s, x) => s + x.total, 0), cashSales: done.filter(s => s.method === "Efectivo").reduce((s, x) => s + x.total, 0), finalCash: cashInHand(), openingCash: currentShift.openingCash, withdrawals: [...currentShift.withdrawals] });
+        cashHistory.push({ shift: currentShift.shift, opened: currentShift.opened, closed: closedAt, sales: currentShift.sales.map(s => ({ ...s, lines: s.lines.map(line => ({ ...line })) })), salesCount: currentShift.sales.length, voidCount: currentShift.sales.filter(s => s.status === "Anulada").length, total: done.reduce((s, x) => s + x.total, 0), cashSales: done.filter(s => s.method === "Efectivo").reduce((s, x) => s + x.total, 0), finalCash: cashInHand(), openingCash: currentShift.openingCash, withdrawals: currentShift.withdrawals.map(w => ({ ...w })) });
         cashOpen = false; currentShift = null;
         note("Caja cerrada correctamente.");
     } else {
@@ -207,5 +268,13 @@ $("cashAction").onclick = () => {
     }
     all();
 };
+$("cashHistoryRows").onclick = e => {
+    let b = e.target.closest("[data-cash-details]");
+    if (!b) return;
+    if (b.dataset.cashDetails === "current") {
+        showCashDetails({ ...currentShift, sales: currentShift.sales, total: activeSales().reduce((sum, s) => sum + s.total, 0), finalCash: cashInHand() });
+    } else showCashDetails(cashHistory[Number(b.dataset.cashDetails) - 1]);
+};
+$("withdrawReason").oninput = () => { if ($("withdrawReason").value.trim()) { $("withdrawError").hidden = true; $("withdrawReason").classList.remove("is-invalid"); } };
 $("shift").onchange = () => { if (currentShift && cashOpen) currentShift.shift = $("shift").value; renderCash(); };
 all();
