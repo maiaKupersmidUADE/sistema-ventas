@@ -251,5 +251,5 @@ $("cashHistoryRows").onclick = e => {
 };
 $("withdrawReason").oninput = () => { if ($("withdrawReason").value.trim()) { $("withdrawError").hidden = true; $("withdrawReason").classList.remove("is-invalid"); } };
 $("shift").onchange=renderCash;
-document.querySelectorAll("[data-opening]").forEach(b=>b.onclick=()=>{$("openingCash").value=b.dataset.opening;});
+document.querySelectorAll("[data-opening]").forEach(b=>b.onclick=()=>{if(b.dataset.opening==="other"){$("openingCash").hidden=false;$("openingCash").value="";$("openingCash").focus();}else{$("openingCash").hidden=true;$("openingCash").value=b.dataset.opening;}});
 all();
