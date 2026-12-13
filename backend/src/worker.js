@@ -17,10 +17,12 @@ function corsHeaders(request, env) {
         "Access-Control-Allow-Origin": allowed,
         "Access-Control-Allow-Credentials": "true",
         "Access-Control-Allow-Headers": "Content-Type, X-Setup-Secret",
-        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
         "Vary": "Origin"
     };
 }
+
+function trustedOrigin(request, env) { return Boolean(env.APP_ORIGIN && request.headers.get('Origin') === env.APP_ORIGIN); }
 
 function withCors(response, headers) {
     const merged = new Headers(response.headers);
@@ -193,6 +195,64 @@ async function handleLogout(request, env) {
     return json({ ok: true }, 200, { "Set-Cookie": clearCookie() });
 }
 
+function canManageCatalog(user) { return ['owner', 'admin', 'manager'].includes(user.role); }
+async function handleCategories(request, env, user) {
+    if (request.method === 'GET') {
+        const result = await env.DB.prepare('SELECT id, name, sort_order AS sortOrder, active FROM categories WHERE tenant_id = ? ORDER BY sort_order, name').bind(user.tenant_id).all();
+        return json({ categories: result.results || [] });
+    }
+    if (!canManageCatalog(user)) return json({ error: 'No tenés permiso para administrar categorías.' }, 403);
+    if (request.method === 'POST') {
+        const body = await readJson(request);
+        const name = typeof body?.name === 'string' ? body.name.trim() : '';
+        if (name.length < 2 || name.length > 60) return json({ error: 'El nombre debe tener entre 2 y 60 caracteres.' }, 400);
+        const id = randomId();
+        try { await env.DB.prepare('INSERT INTO categories (id, tenant_id, name) VALUES (?, ?, ?)').bind(id, user.tenant_id, name).run(); }
+        catch { return json({ error: 'Ya existe una categoría con ese nombre.' }, 409); }
+        return json({ category: { id, name, active: 1, sortOrder: 0 } }, 201);
+    }
+    return json({ error: 'Método no permitido.' }, 405);
+}
+async function handleProducts(request, env, user) {
+    if (request.method === 'GET') {
+        const result = await env.DB.prepare('SELECT p.id, p.category_id AS categoryId, c.name AS categoryName, p.name, p.description, p.price_ars AS priceArs, p.stock_quantity AS stockQuantity, p.active FROM products p LEFT JOIN categories c ON c.id = p.category_id AND c.tenant_id = p.tenant_id WHERE p.tenant_id = ? ORDER BY p.name').bind(user.tenant_id).all();
+        return json({ products: result.results || [] });
+    }
+    if (!canManageCatalog(user)) return json({ error: 'No tenés permiso para administrar productos.' }, 403);
+    if (request.method === 'POST') {
+        const body = await readJson(request);
+        const name = typeof body?.name === 'string' ? body.name.trim() : '';
+        const description = typeof body?.description === 'string' ? body.description.trim() : null;
+        const categoryId = typeof body?.categoryId === 'string' && body.categoryId ? body.categoryId : null;
+        const priceArs = body?.priceArs;
+        const stockQuantity = body?.stockQuantity === null || body?.stockQuantity === undefined || body?.stockQuantity === '' ? null : Number(body.stockQuantity);
+        if (name.length < 2 || name.length > 100 || !Number.isSafeInteger(priceArs) || priceArs < 0 || (stockQuantity !== null && (!Number.isSafeInteger(stockQuantity) || stockQuantity < 0))) return json({ error: 'Revisá nombre, precio y stock. Los importes se envían en pesos enteros.' }, 400);
+        if (categoryId) { const category = await env.DB.prepare('SELECT id FROM categories WHERE id = ? AND tenant_id = ? AND active = 1').bind(categoryId, user.tenant_id).first(); if (!category) return json({ error: 'La categoría no existe o está inactiva.' }, 400); }
+        const id = randomId();
+        await env.DB.prepare('INSERT INTO products (id, tenant_id, category_id, name, description, price_ars, stock_quantity) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, user.tenant_id, categoryId, name, description, priceArs, stockQuantity).run();
+        return json({ product: { id, categoryId, name, description, priceArs, stockQuantity, active: 1 } }, 201);
+    }
+    const id = new URL(request.url).searchParams.get('id');
+    if (!id) return json({ error: 'Falta el identificador del producto.' }, 400);
+    if (request.method === 'PATCH') {
+        const body = await readJson(request);
+        const current = await env.DB.prepare('SELECT * FROM products WHERE id = ? AND tenant_id = ?').bind(id, user.tenant_id).first();
+        if (!current) return json({ error: 'Producto no encontrado.' }, 404);
+        const name = body?.name === undefined ? current.name : (typeof body.name === 'string' ? body.name.trim() : '');
+        const description = body?.description === undefined ? current.description : (typeof body.description === 'string' ? body.description.trim() : null);
+        const categoryId = body?.categoryId === undefined ? current.category_id : (body.categoryId || null);
+        const priceArs = body?.priceArs === undefined ? current.price_ars : body.priceArs;
+        const stockQuantity = body?.stockQuantity === undefined ? current.stock_quantity : (body.stockQuantity === '' ? null : body.stockQuantity);
+        const active = body?.active === undefined ? current.active : (body.active ? 1 : 0);
+        if (name.length < 2 || name.length > 100 || !Number.isSafeInteger(priceArs) || priceArs < 0 || (stockQuantity !== null && (!Number.isSafeInteger(stockQuantity) || stockQuantity < 0))) return json({ error: 'Revisá nombre, precio y stock.' }, 400);
+        if (categoryId) { const category = await env.DB.prepare('SELECT id FROM categories WHERE id = ? AND tenant_id = ? AND active = 1').bind(categoryId, user.tenant_id).first(); if (!category) return json({ error: 'La categoría no existe o está inactiva.' }, 400); }
+        await env.DB.prepare('UPDATE products SET category_id = ?, name = ?, description = ?, price_ars = ?, stock_quantity = ?, active = ?, updated_at = datetime(\'now\') WHERE id = ? AND tenant_id = ?').bind(categoryId, name, description, priceArs, stockQuantity, active, id, user.tenant_id).run();
+        return json({ ok: true });
+    }
+    if (request.method === 'DELETE') { await env.DB.prepare('UPDATE products SET active = 0, updated_at = datetime(\'now\') WHERE id = ? AND tenant_id = ?').bind(id, user.tenant_id).run(); return json({ ok: true }); }
+    return json({ error: 'Método no permitido.' }, 405);
+}
+
 export default {
     async fetch(request, env) {
         const headers = corsHeaders(request, env);
@@ -202,7 +262,9 @@ export default {
         const url = new URL(request.url);
         let response;
         try {
-            if (url.pathname === "/api/health" && request.method === "GET") {
+            if (['POST', 'PATCH', 'DELETE'].includes(request.method) && !trustedOrigin(request, env)) {
+                response = json({ error: 'Origen no autorizado.' }, 403);
+            } else if (url.pathname === "/api/health" && request.method === "GET") {
                 response = json({ ok: true, service: "gestion-api" });
             } else if (url.pathname === "/api/setup/initial" && request.method === "POST") {
                 response = await handleSetup(request, env);
@@ -212,6 +274,12 @@ export default {
                 response = await handleMe(request, env);
             } else if (url.pathname === "/api/auth/logout" && request.method === "POST") {
                 response = await handleLogout(request, env);
+            } else if (url.pathname === '/api/categories') {
+                const user = await currentUser(request, env);
+                response = user ? await handleCategories(request, env, user) : json({ error: 'Sesión requerida.' }, 401);
+            } else if (url.pathname === '/api/products') {
+                const user = await currentUser(request, env);
+                response = user ? await handleProducts(request, env, user) : json({ error: 'Sesión requerida.' }, 401);
             } else {
                 response = json({ error: "Ruta no encontrada." }, 404);
             }
