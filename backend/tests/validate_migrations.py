@@ -10,7 +10,7 @@ for migration in sorted((root / "migrations").glob("*.sql")):
 indexes = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
 assert {"idx_sales_tenant_request", "idx_cash_one_open_per_tenant", "idx_sales_tenant_cash"}.issubset(indexes)
 triggers = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'trigger'")}
-assert {"sessions_require_membership_insert", "sales_require_membership_insert", "cash_movements_require_membership_insert", "audit_log_require_membership_insert"}.issubset(triggers)
+assert {"sessions_require_membership_insert", "sales_require_membership_insert", "cash_movements_require_membership_insert", "audit_log_require_membership_insert", "sales_require_open_cash_insert", "cash_movements_require_open_cash_insert"}.issubset(triggers)
 sale_columns = {row[1] for row in db.execute("PRAGMA table_info(sales)")}
 assert {"voided_by", "voided_at", "void_reason"}.issubset(sale_columns)
 
@@ -68,4 +68,26 @@ try:
 except sqlite3.IntegrityError:
     pass
 
-print("Migraciones, aislamiento multi-comercio, idempotencia, caja única y anulaciones: OK.")
+
+db.execute("UPDATE cash_sessions SET status = 'closed' WHERE id = 'c2'")
+
+try:
+    db.execute("""
+        INSERT INTO sales (id, tenant_id, cash_session_id, created_by, request_id, subtotal_ars,
+                           discount_ars, extra_ars, total_ars, payment_method, received_ars, change_ars)
+        VALUES ('closed-sale', 't2', 'c2', 'u2', 'closed-cash-sale-001', 1000, 0, 0, 1000, 'cash', 1000, 0)
+    """)
+    raise AssertionError("Se permitió registrar una venta en una caja cerrada.")
+except sqlite3.IntegrityError:
+    pass
+
+try:
+    db.execute("""
+        INSERT INTO cash_movements (id, tenant_id, cash_session_id, created_by, type, amount_ars, reason)
+        VALUES ('closed-movement', 't2', 'c2', 'u2', 'withdrawal', 100, 'Prueba')
+    """)
+    raise AssertionError("Se permitió registrar un retiro en una caja cerrada.")
+except sqlite3.IntegrityError:
+    pass
+
+print("Migraciones, aislamiento multi-comercio, caja abierta, idempotencia, caja única y anulaciones: OK.")
