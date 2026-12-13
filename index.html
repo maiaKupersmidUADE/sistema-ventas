@@ -38,10 +38,10 @@
                     <div class="panel catalog">
                         <div class="toolbar"><input id="search" class="form-control"
                                 placeholder="⌕  Buscar producto...">
-                            <div id="filters" class="filters"><button class="selected" data-cat="Todos">Todos</button><button data-cat="Empanadas">Empanadas</button><button data-cat="Tartas">Tartas</button><button data-cat="Platos">Platos</button><button data-cat="Guarniciones">Guarniciones</button><button data-cat="Bebidas">Bebidas</button></div><div id="subfilters" class="subfilters" hidden></div>
+                            <div id="filters" class="filters"><button class="selected" data-cat="Todos">Todas las categorías</button><button data-cat="Empanadas">Empanadas</button><button data-cat="Tartas">Tartas</button><button data-cat="Platos">Platos</button><button data-cat="Guarniciones">Guarniciones</button><button data-cat="Bebidas">Bebidas</button></div><div id="subfilters" class="subfilters" hidden></div>
                         </div>
                         <div class="section-title">
-                            <h2>Productos</h2><span id="count"></span>
+                            <h2 id="catalogTitle">Categorías</h2><span id="count"></span>
                         </div>
                         <div id="productGrid" class="product-grid"></div>
                     </div>
@@ -156,8 +156,8 @@
                             <option>Débito</option>
                             <option>Crédito</option>
                             <option>Transferencia</option>
-                        </select><label>Importe recibido</label><input id="received" class="form-control" type="number"
-                            min="0" placeholder="0">
+                        </select><label>Importe recibido</label><input id="received" class="form-control" type="number" min="0" placeholder="0">
+                        <div id="cashQuickAmounts" class="cash-quick-amounts"><button type="button" data-received="exact">Justo</button><button type="button" data-received="10000">$ 10.000</button><button type="button" data-received="15000">$ 15.000</button><button type="button" data-received="20000">$ 20.000</button><button type="button" data-received="25000">$ 25.000</button><button type="button" data-received="30000">$ 30.000</button></div>
                         <p class="change">Vuelto <b id="change">$ 0</b></p>
                         <div class="form-check"><input id="print" class="form-check-input" type="checkbox"
                                 checked><label class="form-check-label">Imprimir comanda al finalizar</label></div>
