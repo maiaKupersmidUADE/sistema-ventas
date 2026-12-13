@@ -253,6 +253,153 @@ async function handleProducts(request, env, user) {
     return json({ error: 'Método no permitido.' }, 405);
 }
 
+
+function canOperateCash(user) { return ['owner', 'admin', 'manager', 'cashier'].includes(user.role); }
+function canCloseCash(user) { return ['owner', 'admin', 'manager'].includes(user.role); }
+function validMoney(value) { return Number.isSafeInteger(value) && value >= 0; }
+
+async function getOpenCash(env, tenantId) {
+    return env.DB.prepare("SELECT * FROM cash_sessions WHERE tenant_id = ? AND status = 'open' ORDER BY opened_at DESC LIMIT 1").bind(tenantId).first();
+}
+
+async function handleCash(request, env, user, action) {
+    if (!canOperateCash(user)) return json({ error: 'No tenés permiso para operar caja.' }, 403);
+    if (action === 'current' && request.method === 'GET') {
+        const session = await getOpenCash(env, user.tenant_id);
+        if (!session) return json({ cashSession: null });
+        const totals = await env.DB.prepare(`
+            SELECT
+                COALESCE(SUM(CASE WHEN s.payment_method = 'cash' AND s.status = 'confirmed' THEN s.total_ars ELSE 0 END), 0) AS cashSales,
+                COALESCE((SELECT SUM(amount_ars) FROM cash_movements WHERE tenant_id = ? AND cash_session_id = ? AND type = 'withdrawal'), 0) AS withdrawals
+            FROM sales s WHERE s.tenant_id = ? AND s.cash_session_id = ?
+        `).bind(user.tenant_id, session.id, user.tenant_id, session.id).first();
+        return json({ cashSession: { ...session, cashSales: totals.cashSales, withdrawals: totals.withdrawals, expectedAmount: session.opening_amount_ars + totals.cashSales - totals.withdrawals } });
+    }
+    if (action === 'open' && request.method === 'POST') {
+        const body = await readJson(request);
+        if (!body || !['day', 'night'].includes(body.shift) || !validMoney(body.openingAmountArs)) return json({ error: 'Indicá turno y monto inicial válido.' }, 400);
+        const existing = await getOpenCash(env, user.tenant_id);
+        if (existing) return json({ error: 'Ya hay una caja abierta. Cerrala antes de abrir otra.', cashSessionId: existing.id }, 409);
+        const id = randomId();
+        try {
+            await env.DB.prepare("INSERT INTO cash_sessions (id, tenant_id, opened_by, shift, opening_amount_ars) VALUES (?, ?, ?, ?, ?)")
+                .bind(id, user.tenant_id, user.id, body.shift, body.openingAmountArs).run();
+        } catch {
+            return json({ error: 'No se pudo abrir la caja. Verificá si ya existe una caja abierta.' }, 409);
+        }
+        return json({ cashSession: { id, shift: body.shift, openingAmountArs: body.openingAmountArs, status: 'open' } }, 201);
+    }
+    if (action === 'close' && request.method === 'POST') {
+        if (!canCloseCash(user)) return json({ error: 'Solo un responsable puede cerrar la caja.' }, 403);
+        const body = await readJson(request);
+        if (!body || !validMoney(body.closingAmountArs)) return json({ error: 'Indicá el efectivo contado al cierre.' }, 400);
+        const session = await getOpenCash(env, user.tenant_id);
+        if (!session) return json({ error: 'No hay una caja abierta.' }, 409);
+        const totals = await env.DB.prepare(`
+            SELECT
+                COALESCE((SELECT SUM(total_ars) FROM sales WHERE tenant_id = ? AND cash_session_id = ? AND payment_method = 'cash' AND status = 'confirmed'), 0) AS cashSales,
+                COALESCE((SELECT SUM(amount_ars) FROM cash_movements WHERE tenant_id = ? AND cash_session_id = ? AND type = 'withdrawal'), 0) AS withdrawals
+        `).bind(user.tenant_id, session.id, user.tenant_id, session.id).first();
+        const expected = session.opening_amount_ars + totals.cashSales - totals.withdrawals;
+        const result = await env.DB.prepare("UPDATE cash_sessions SET closing_amount_ars = ?, closed_by = ?, status = 'closed', closed_at = datetime('now') WHERE id = ? AND tenant_id = ? AND status = 'open'")
+            .bind(body.closingAmountArs, user.id, session.id, user.tenant_id).run();
+        if (!result.meta?.changes) return json({ error: 'La caja ya fue cerrada.' }, 409);
+        return json({ ok: true, summary: { openingAmountArs: session.opening_amount_ars, cashSales: totals.cashSales, withdrawals: totals.withdrawals, expectedAmountArs: expected, closingAmountArs: body.closingAmountArs, differenceArs: body.closingAmountArs - expected } });
+    }
+    if (action === 'movement' && request.method === 'POST') {
+        const body = await readJson(request);
+        const reason = typeof body?.reason === 'string' ? body.reason.trim() : '';
+        if (!validMoney(body?.amountArs) || body.amountArs === 0 || reason.length < 3 || reason.length > 200) return json({ error: 'El importe debe ser mayor a cero y el motivo es obligatorio.' }, 400);
+        if (body.type !== 'withdrawal') return json({ error: 'Tipo de movimiento no válido.' }, 400);
+        const session = await getOpenCash(env, user.tenant_id);
+        if (!session) return json({ error: 'Necesitás una caja abierta.' }, 409);
+        const id = randomId();
+        await env.DB.prepare("INSERT INTO cash_movements (id, tenant_id, cash_session_id, created_by, type, amount_ars, reason) VALUES (?, ?, ?, ?, 'withdrawal', ?, ?)")
+            .bind(id, user.tenant_id, session.id, user.id, body.amountArs, reason).run();
+        return json({ movement: { id, type: 'withdrawal', amountArs: body.amountArs, reason } }, 201);
+    }
+    return json({ error: 'Método no permitido.' }, 405);
+}
+
+async function handleSales(request, env, user) {
+    if (request.method === 'GET') {
+        const limit = Math.min(100, Math.max(1, Number(new URL(request.url).searchParams.get('limit')) || 50));
+        const rows = await env.DB.prepare(`
+            SELECT s.id, s.status, s.subtotal_ars AS subtotalArs, s.discount_ars AS discountArs,
+                   s.extra_ars AS extraArs, s.total_ars AS totalArs, s.payment_method AS paymentMethod,
+                   s.received_ars AS receivedArs, s.change_ars AS changeArs, s.created_at AS createdAt,
+                   u.full_name AS createdBy
+            FROM sales s JOIN users u ON u.id = s.created_by
+            WHERE s.tenant_id = ? ORDER BY s.created_at DESC LIMIT ?
+        `).bind(user.tenant_id, limit).all();
+        return json({ sales: rows.results || [] });
+    }
+    if (request.method !== 'POST') return json({ error: 'Método no permitido.' }, 405);
+    if (!canOperateCash(user)) return json({ error: 'No tenés permiso para registrar ventas.' }, 403);
+    const body = await readJson(request);
+    const requestId = typeof body?.requestId === 'string' ? body.requestId.trim() : '';
+    const items = body?.items;
+    const discountArs = body?.discountArs ?? 0;
+    const extraArs = body?.extraArs ?? 0;
+    if (!/^[A-Za-z0-9_-]{12,80}$/.test(requestId)) return json({ error: 'Falta un identificador único de operación.' }, 400);
+    if (!Array.isArray(items) || items.length < 1 || items.length > 100 || !validMoney(discountArs) || !validMoney(extraArs) || !['cash', 'debit', 'credit', 'transfer'].includes(body.paymentMethod)) return json({ error: 'Revisá los productos, descuentos, adicionales y medio de pago.' }, 400);
+    const duplicate = await env.DB.prepare('SELECT id, total_ars AS totalArs, status, created_at AS createdAt FROM sales WHERE tenant_id = ? AND request_id = ?').bind(user.tenant_id, requestId).first();
+    if (duplicate) return json({ sale: duplicate, duplicate: true });
+    const cashSession = await getOpenCash(env, user.tenant_id);
+    if (!cashSession) return json({ error: 'Abrí una caja antes de registrar ventas.' }, 409);
+    const productIds = [];
+    const quantities = [];
+    for (const item of items) {
+        if (typeof item?.productId !== 'string' || !Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > 1000) return json({ error: 'Hay un producto o una cantidad inválida.' }, 400);
+        if (productIds.includes(item.productId)) return json({ error: 'No repitas productos en el detalle de la venta.' }, 400);
+        productIds.push(item.productId);
+        quantities.push(item.quantity);
+    }
+    const placeholders = productIds.map(() => '?').join(',');
+    const productsResult = await env.DB.prepare(`SELECT id, name, price_ars, stock_quantity FROM products WHERE tenant_id = ? AND active = 1 AND id IN (${placeholders})`).bind(user.tenant_id, ...productIds).all();
+    const products = productsResult.results || [];
+    if (products.length !== productIds.length) return json({ error: 'Uno o más productos no existen o están inactivos.' }, 400);
+    const byId = new Map(products.map(product => [product.id, product]));
+    let subtotalArs = 0;
+    const saleLines = [];
+    for (let i = 0; i < productIds.length; i++) {
+        const product = byId.get(productIds[i]);
+        const lineTotalArs = product.price_ars * quantities[i];
+        if (!Number.isSafeInteger(lineTotalArs)) return json({ error: 'El importe de la venta supera el límite permitido.' }, 400);
+        subtotalArs += lineTotalArs;
+        saleLines.push({ product, quantity: quantities[i], lineTotalArs });
+    }
+    const totalArs = subtotalArs - discountArs + extraArs;
+    if (!Number.isSafeInteger(subtotalArs) || !Number.isSafeInteger(totalArs) || totalArs < 0) return json({ error: 'El total calculado no es válido.' }, 400);
+    const receivedArs = body.paymentMethod === 'cash' ? body.receivedArs : totalArs;
+    if (!validMoney(receivedArs) || receivedArs < totalArs) return json({ error: 'El importe recibido no alcanza para cubrir el total.' }, 400);
+    const changeArs = body.paymentMethod === 'cash' ? receivedArs - totalArs : 0;
+    const saleId = randomId();
+    const statements = [
+        env.DB.prepare(`INSERT INTO sales (id, tenant_id, cash_session_id, created_by, request_id, subtotal_ars, discount_ars, extra_ars, total_ars, payment_method, received_ars, change_ars) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+            .bind(saleId, user.tenant_id, cashSession.id, user.id, requestId, subtotalArs, discountArs, extraArs, totalArs, body.paymentMethod, receivedArs, changeArs)
+    ];
+    for (const line of saleLines) {
+        statements.push(env.DB.prepare('INSERT INTO sale_items (id, tenant_id, sale_id, product_id, product_name_snapshot, unit_price_ars, quantity, line_total_ars) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+            .bind(randomId(), user.tenant_id, saleId, line.product.id, line.product.name, line.product.price_ars, line.quantity, line.lineTotalArs));
+        if (line.product.stock_quantity !== null) {
+            statements.push(env.DB.prepare('UPDATE products SET stock_quantity = stock_quantity - ?, updated_at = datetime(\'now\') WHERE id = ? AND tenant_id = ?')
+                .bind(line.quantity, line.product.id, user.tenant_id));
+        }
+    }
+    statements.push(env.DB.prepare("INSERT INTO audit_log (id, tenant_id, user_id, action, entity_type, entity_id, details_json) VALUES (?, ?, ?, 'sale.confirmed', 'sale', ?, ?)")
+        .bind(randomId(), user.tenant_id, user.id, saleId, JSON.stringify({ totalArs, paymentMethod: body.paymentMethod, requestId })));
+    try {
+        await env.DB.batch(statements);
+    } catch (error) {
+        const raced = await env.DB.prepare('SELECT id, total_ars AS totalArs, status, created_at AS createdAt FROM sales WHERE tenant_id = ? AND request_id = ?').bind(user.tenant_id, requestId).first();
+        if (raced) return json({ sale: raced, duplicate: true });
+        if (String(error?.message || '').toLowerCase().includes('check constraint')) return json({ error: 'Stock insuficiente para completar la venta.' }, 409);
+        throw error;
+    }
+    return json({ sale: { id: saleId, totalArs, subtotalArs, discountArs, extraArs, paymentMethod: body.paymentMethod, receivedArs, changeArs, status: 'confirmed' } }, 201);
+}
+
 export default {
     async fetch(request, env) {
         const headers = corsHeaders(request, env);
@@ -280,6 +427,13 @@ export default {
             } else if (url.pathname === '/api/products') {
                 const user = await currentUser(request, env);
                 response = user ? await handleProducts(request, env, user) : json({ error: 'Sesión requerida.' }, 401);
+            } else if (url.pathname === '/api/cash/current' || url.pathname === '/api/cash/open' || url.pathname === '/api/cash/close' || url.pathname === '/api/cash/movements') {
+                const user = await currentUser(request, env);
+                const action = url.pathname.split('/').pop() === 'current' ? 'current' : url.pathname.split('/').pop() === 'open' ? 'open' : url.pathname.split('/').pop() === 'close' ? 'close' : 'movement';
+                response = user ? await handleCash(request, env, user, action) : json({ error: 'Sesión requerida.' }, 401);
+            } else if (url.pathname === '/api/sales') {
+                const user = await currentUser(request, env);
+                response = user ? await handleSales(request, env, user) : json({ error: 'Sesión requerida.' }, 401);
             } else {
                 response = json({ error: "Ruta no encontrada." }, 404);
             }
