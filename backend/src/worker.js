@@ -101,7 +101,7 @@ async function currentUser(request, env) {
         JOIN memberships ON memberships.user_id = users.id
         JOIN tenants ON tenants.id = memberships.tenant_id
         WHERE sessions.token_hash = ?
-          AND sessions.expires_at > datetime('now')
+          AND julianday(sessions.expires_at) > julianday('now')
           AND users.status = 'active'
           AND tenants.status = 'active'
         LIMIT 1
