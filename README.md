@@ -20,7 +20,7 @@ Este repositorio contiene el frontend inicial del punto de venta de Pepinos y la
 
 ## Backend
 
-La base incluye autenticación, categorías, productos, ventas y caja. El modo conectado integra login, catálogo, ventas, retiros, cierres, historial y anulación controlada. CI ejecuta pruebas de API contra D1 local y una prueba real con Chromium: login, catálogo, carrito, pago, confirmación, actualización de stock y cierre de sesión. También verifica reintentos idempotentes, stock insuficiente, anulación, cierre de caja y aislamiento de membresías. Aún falta la revisión manual de todos los módulos y tamaños de pantalla.
+La base incluye autenticación, categorías, productos, ventas y caja. El modo conectado integra login, catálogo, ventas, retiros, cierres, historial y anulación controlada. CI ejecuta pruebas de API contra D1 local y un recorrido real con Chromium: login, catálogo, carrito, pago, edición de productos, creación de categorías, retiros, historial, anulación, cierre de caja y cierre de sesión. También verifica reintentos idempotentes, stock insuficiente y aislamiento de membresías. Aún falta la revisión manual de tamaños de pantalla y permisos con distintos perfiles.
 
 Consultar [backend/API.md](backend/API.md) para los contratos de las rutas, [backend/wrangler.toml](backend/wrangler.toml) y [ARCHITECTURE.md](ARCHITECTURE.md) antes de configurar el despliegue.
 
