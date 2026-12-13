@@ -33,6 +33,10 @@ function showApp(){
  $("cashTop").textContent=tenant?.name||"Comercio";
  $("loginUserLabel").textContent=user?.fullName||user?.email||"Usuario";
  document.body.classList.add("connected-session");
+ const canManageCatalog=["owner","admin","manager"].includes(user?.role);
+ const productsNav=document.querySelector('[data-view="productos"]');
+ if(productsNav)productsNav.hidden=!canManageCatalog;
+ $("newManageCategory").hidden=!canManageCatalog;
 }
 async function loadSession(){
  try{
@@ -113,7 +117,7 @@ function renderCash(){
  const methods=[["cash","Efectivo"],["debit","Débito"],["credit","Crédito"],["transfer","Transferencia"]];
  $("paymentBreakdown").innerHTML=methods.map(([key,label])=>'<p>'+label+'<b>'+money(sales.filter(s=>s.status==="confirmed"&&s.paymentMethod===key).reduce((n,s)=>n+s.totalArs,0))+'</b></p>').join("");
  $("turnLabel").textContent=cashSession?.shift==="night"?"Noche":"Día";
- $("cashAction").disabled=false;$("withdrawAction").disabled=!open;
+ $("cashAction").disabled=open&&!["owner","admin","manager"].includes(user?.role);$("withdrawAction").disabled=!open;
 }
 function renderHistory(){
  $("cashHistoryRows").innerHTML=cashSessions.map(c=>{
