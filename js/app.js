@@ -1,273 +1,209 @@
-const $ = (id) => document.getElementById(id),
-    money = (n) =>
-        new Intl.NumberFormat("es-AR", {
-            style: "currency",
-            currency: "ARS",
-            maximumFractionDigits: 0,
-        }).format(n);
+const $ = (id) => document.getElementById(id);
+const money = (n) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(n);
 let products = [
-    ["Pollo al spiedo", "Principales", 12500],
-    ["Medio pollo", "Principales", 7000],
-    ["Milanesa con guarnición", "Principales", 9500],
-    ["Empanada de carne", "Empanadas", 1800],
-    ["Empanada de jamón y queso", "Empanadas", 1800],
-    ["Papas fritas", "Guarniciones", 3500],
-    ["Ensalada mixta", "Guarniciones", 3200],
-    ["Coca-Cola 1.5 L", "Bebidas", 3200],
-    ["Coca-Cola 500 ml", "Bebidas", 1800],
-    ["Agua mineral", "Bebidas", 1500],
-    ["Tarta individual", "Principales", 4200],
-    ["Porción de tortilla", "Guarniciones", 2800],
-].map((p, i) => ({ id: i + 1, name: p[0], cat: p[1], price: p[2] }));
-let cart = [],
-    sales = [],
-    cat = "Todos",
-    editing = null,
-    cashOpen = true,
-    nextId = 13;
-const pm = new bootstrap.Modal($("productModal")),
-    paym = new bootstrap.Modal($("payModal")),
-    toast = new bootstrap.Toast($("toast"));
-const esc = (s) =>
-    String(s).replace(
-        /[&<>"']/g,
-        (c) =>
-            ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-            c
-            ],
-    );
-function note(s) {
-    $("toastText").textContent = s;
-    toast.show();
+    ["Pollo al spiedo", "Principales", 12500], ["Medio pollo", "Principales", 7000],
+    ["Milanesa con guarnición", "Principales", 9500], ["Empanada de carne", "Empanadas", 1800],
+    ["Empanada de jamón y queso", "Empanadas", 1800], ["Papas fritas", "Guarniciones", 3500],
+    ["Ensalada mixta", "Guarniciones", 3200], ["Coca-Cola 1.5 L", "Bebidas", 3200],
+    ["Coca-Cola 500 ml", "Bebidas", 1800], ["Agua mineral", "Bebidas", 1500],
+    ["Tarta individual", "Principales", 4200], ["Porción de tortilla", "Guarniciones", 2800]
+].map((p, i) => ({ id: i + 1, name: p[0], cat: p[1], price: p[2], stock: Math.floor(Math.random() * 26) + 5 }));
+let cart = [], sales = [], cashHistory = [], withdrawals = [], cat = "Todos", editing = null, cashOpen = true, nextId = 13, nextSaleId = 1, openingCash = 20000;
+let currentShift = { shift: "Día", opened: new Date().toLocaleString("es-AR"), openingCash, sales: [], withdrawals: [] };
+const pm = new bootstrap.Modal($("productModal")), paym = new bootstrap.Modal($("payModal"));
+const toast = new bootstrap.Toast($("toast"));
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+function note(s) { $("toastText").textContent = s; toast.show(); }
+function subtotal() { return cart.reduce((s, p) => s + p.price * p.qty, 0); }
+function discountValue() {
+    let rate = $("discount").value === "other" ? Number($("discountOther").value) || 0 : Number($("discount").value);
+    return subtotal() * Math.min(100, Math.max(0, rate)) / 100;
 }
+function extraValue() {
+    return $("extra").value === "other" ? Math.max(0, Number($("extraOther").value) || 0) : Number($("extra").value);
+}
+function total() { return Math.max(0, subtotal() - discountValue() + extraValue()); }
 function renderProducts() {
-    let q = $("search").value.toLowerCase(),
-        list = products.filter(
-            (p) =>
-                (cat === "Todos" || p.cat === cat) && p.name.toLowerCase().includes(q),
-        );
+    let q = $("search").value.toLowerCase();
+    let list = products.filter(p => (cat === "Todos" || p.cat === cat) && p.name.toLowerCase().includes(q));
     $("count").textContent = list.length + " productos";
-    $("productGrid").innerHTML =
-        list
-            .map(
-                (p) =>
-                    `<article class="product-card"><div><div class="product-top"><span class="symbol">${{ Principales: "♨", Empanadas: "◉", Guarniciones: "✣", Bebidas: "◌" }[p.cat] || "◇"}</span><span class="category">${p.cat}</span></div><h3>${esc(p.name)}</h3></div><div class="product-bottom"><b class="price">${money(p.price)}</b><button class="add" data-add="${p.id}">+</button></div></article>`,
-            )
-            .join("") || "<p>No encontramos productos.</p>";
-}
-function total() {
-    return cart.reduce((s, p) => s + p.price * p.qty, 0);
+    $("productGrid").innerHTML = list.map(p => `<article class="product-card"><div><div class="product-top"><span class="symbol">${{ Principales: "♨", Empanadas: "◉", Guarniciones: "✣", Bebidas: "◌" }[p.cat] || "◇"}</span><span class="category">${esc(p.cat)}</span></div><h3>${esc(p.name)}</h3><small class="stock-label">${p.stock} disponibles</small></div><div class="product-bottom"><b class="price">${money(p.price)}</b><button class="add" data-add="${p.id}" ${p.stock < 1 ? "disabled" : ""}>+</button></div></article>`).join("") || "<p>No encontramos productos.</p>";
 }
 function renderCart() {
     $("orderCount").textContent = cart.reduce((s, p) => s + p.qty, 0);
-    $("orderItems").innerHTML = cart.length
-        ? cart
-            .map(
-                (p) =>
-                    `<div class="cart-row"><div><strong>${esc(p.name)}</strong><small>${money(p.price)} c/u</small></div><div class="qty"><button data-q="${p.id}" data-d="-1">−</button><b>${p.qty}</b><button data-q="${p.id}" data-d="1">+</button></div></div>`,
-            )
-            .join("")
-        : '<div class="empty"><div><b>Tu pedido está vacío</b>Agregá productos del catálogo para comenzar.</div></div>';
-    $("subtotal").textContent = money(total());
+    $("orderItems").innerHTML = cart.length ? cart.map(p => `<div class="cart-row"><div><strong>${esc(p.name)}</strong><small>${money(p.price)} c/u · Stock: ${products.find(x => x.id === p.id).stock}</small></div><div class="qty"><button data-q="${p.id}" data-d="-1">−</button><b>${p.qty}</b><button data-q="${p.id}" data-d="1" ${p.qty >= products.find(x => x.id === p.id).stock ? "disabled" : ""}>+</button></div></div>`).join("") : '<div class="empty"><div><b>Tu pedido está vacío</b>Agregá productos del catálogo para comenzar.</div></div>';
+    $("subtotal").textContent = money(subtotal());
+    $("discountAmount").textContent = "− " + money(discountValue());
+    $("extraAmount").textContent = money(extraValue());
     $("total").textContent = money(total());
     $("checkout").disabled = !cart.length || !cashOpen;
 }
 function renderManage() {
-    let q = $("manageSearch").value.toLowerCase(),
-        list = products.filter((p) => p.name.toLowerCase().includes(q));
-    $("manageRows").innerHTML =
-        list
-            .map(
-                (p) =>
-                    `<tr><td>${esc(p.name)}</td><td><span class="chip">${p.cat}</span></td><td>${money(p.price)}</td><td class="text-end"><button class="action" data-edit="${p.id}">Editar</button><button class="action del" data-del="${p.id}">Eliminar</button></td></tr>`,
-            )
-            .join("") || '<tr><td colspan="4">No hay productos.</td></tr>';
+    let q = $("manageSearch").value.toLowerCase(), list = products.filter(p => p.name.toLowerCase().includes(q));
+    $("manageRows").innerHTML = list.map(p => `<tr><td>${esc(p.name)}</td><td><span class="chip">${esc(p.cat)}</span></td><td>${money(p.price)}</td><td>${p.stock}</td><td class="text-end"><button class="action" data-edit="${p.id}">Editar</button><button class="action del" data-del="${p.id}">Eliminar</button></td></tr>`).join("") || '<tr><td colspan="5">No hay productos.</td></tr>';
+}
+function currentSales() { return currentShift ? currentShift.sales : []; }
+function activeSales() { return currentSales().filter(s => s.status !== "Anulada"); }
+function cashInHand() {
+    let cashSales = activeSales().filter(s => s.method === "Efectivo").reduce((sum, s) => sum + s.total, 0);
+    let cashWithdrawals = currentShift ? currentShift.withdrawals.reduce((sum, w) => sum + w.amount, 0) : 0;
+    return (currentShift ? currentShift.openingCash : 0) + cashSales - cashWithdrawals;
 }
 function renderCash() {
     $("cashHeading").textContent = cashOpen ? "Caja abierta" : "Caja cerrada";
-    $("cashDesc").textContent = cashOpen
-        ? "La caja se encuentra abierta para registrar ventas."
-        : "La caja está cerrada. Abrila para registrar ventas.";
+    $("cashDesc").textContent = cashOpen ? "La caja se encuentra abierta para registrar ventas." : "La caja está cerrada. Abrila para registrar ventas.";
     $("cashAction").textContent = cashOpen ? "Cerrar caja" : "Abrir caja";
     $("cashTop").textContent = cashOpen ? "● Caja abierta" : "● Caja cerrada";
-    $("cashSales").textContent = sales.length;
-    $("cashTotal").textContent = money(sales.reduce((s, x) => s + x.total, 0));
+    $("cashSales").textContent = activeSales().length;
+    $("cashTotal").textContent = money(activeSales().reduce((s, x) => s + x.total, 0));
+    $("cashExpected").textContent = money(cashInHand());
+    $("withdrawTotal").textContent = money(currentShift ? currentShift.withdrawals.reduce((s, w) => s + w.amount, 0) : 0);
+    $("openingCash").value = currentShift ? currentShift.openingCash : "";
+    $("openingCash").disabled = !cashOpen || activeSales().length > 0 || (currentShift && currentShift.withdrawals.length > 0);
+    $("shift").value = currentShift ? currentShift.shift : $("shift").value;
+    $("shift").disabled = !cashOpen;
+    $("withdrawAction").disabled = !cashOpen;
     $("turnLabel").textContent = $("shift").value;
     renderCart();
 }
 function renderHistory() {
-    $("historyCount").textContent = sales.length;
-    $("historyTotal").textContent = money(sales.reduce((s, x) => s + x.total, 0));
-    $("historyRows").innerHTML =
-        [...sales]
-            .reverse()
-            .map(
-                (s) =>
-                    `<tr><td>#${String(s.id).padStart(4, "0")}</td><td>${s.date}</td><td>${s.method}</td><td>${s.qty}</td><td class="text-end">${money(s.total)}</td></tr>`,
-            )
-            .join("") ||
-        '<tr><td colspan="5" class="text-center text-secondary p-4">Todavía no hay ventas registradas.</td></tr>';
+    let allSales = [...sales].reverse();
+    $("historyCount").textContent = sales.filter(s => s.status !== "Anulada").length;
+    $("historyTotal").textContent = money(sales.filter(s => s.status !== "Anulada").reduce((s, x) => s + x.total, 0));
+    $("historyRows").innerHTML = allSales.map(s => `<tr><td>#${String(s.id).padStart(4, "0")}</td><td>${s.date}</td><td>${esc(s.method)}</td><td>${s.qty}</td><td><span class="chip ${s.status === "Anulada" ? "chip-cancelled" : ""}">${s.status}</span></td><td class="text-end">${money(s.total)} ${s.status !== "Anulada" ? `<button class="action del" data-void="${s.id}">Anular</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="6" class="text-center text-secondary p-4">Todavía no hay comandas registradas.</td></tr>';
+    $("cashHistoryRows").innerHTML = [...cashHistory].reverse().map(c => `<tr><td>${esc(c.shift)}</td><td>${c.opened}</td><td>${c.closed}</td><td>${c.salesCount}</td><td>${c.voidCount}</td><td>${money(c.total)}</td><td>${money(c.finalCash)}</td></tr>`).join("") || '<tr><td colspan="7" class="text-center text-secondary p-4">Todavía no hay cajas cerradas.</td></tr>';
 }
-function all() {
-    renderProducts();
-    renderCart();
-    renderManage();
-    renderCash();
+function all() { renderProducts(); renderCart(); renderManage(); renderCash(); renderHistory(); }
+document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => {
+    document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + b.dataset.view));
+    document.querySelectorAll(".nav-link").forEach(n => n.classList.toggle("active", n === b));
+    $("crumb").textContent = b.textContent.trim() + " / " + (b.dataset.view === "ventas" ? "Nueva venta" : b.textContent.trim());
     renderHistory();
-}
-document.querySelectorAll("[data-view]").forEach(
-    (b) =>
-    (b.onclick = () => {
-        document
-            .querySelectorAll(".view")
-            .forEach((v) =>
-                v.classList.toggle("active", v.id === "view-" + b.dataset.view),
-            );
-        document
-            .querySelectorAll(".nav-link")
-            .forEach((n) => n.classList.toggle("active", n === b));
-        $("crumb").textContent =
-            b.textContent.trim() +
-            " / " +
-            (b.dataset.view === "ventas" ? "Nueva venta" : b.textContent.trim());
-        renderHistory();
-    }),
-);
-$("filters").onclick = (e) => {
-    let b = e.target.closest("[data-cat]");
-    if (!b) return;
+});
+$("filters").onclick = e => {
+    let b = e.target.closest("[data-cat]"); if (!b) return;
     cat = b.dataset.cat;
-    document
-        .querySelectorAll("[data-cat]")
-        .forEach((x) => x.classList.toggle("selected", x === b));
+    document.querySelectorAll("[data-cat]").forEach(x => x.classList.toggle("selected", x === b));
     renderProducts();
 };
 $("search").oninput = renderProducts;
-$("productGrid").onclick = (e) => {
-    let b = e.target.closest("[data-add]");
-    if (!b) return;
-    let p = products.find((x) => x.id == b.dataset.add),
-        item = cart.find((x) => x.id === p.id);
+$("productGrid").onclick = e => {
+    let b = e.target.closest("[data-add]"); if (!b) return;
+    let p = products.find(x => x.id == b.dataset.add), item = cart.find(x => x.id === p.id);
+    if (p.stock < 1 || (item && item.qty >= p.stock)) return note("No hay stock suficiente.");
     item ? item.qty++ : cart.push({ ...p, qty: 1 });
     renderCart();
 };
-$("orderItems").onclick = (e) => {
-    let b = e.target.closest("[data-q]");
-    if (!b) return;
-    let p = cart.find((x) => x.id == b.dataset.q);
+$("orderItems").onclick = e => {
+    let b = e.target.closest("[data-q]"); if (!b) return;
+    let p = cart.find(x => x.id == b.dataset.q), product = products.find(x => x.id === p.id);
+    if (Number(b.dataset.d) > 0 && p.qty >= product.stock) return note("No hay stock suficiente.");
     p.qty += Number(b.dataset.d);
-    if (p.qty < 1) cart = cart.filter((x) => x !== p);
+    if (p.qty < 1) cart = cart.filter(x => x !== p);
     renderCart();
 };
+$("discount").onchange = () => { $("discountOther").hidden = $("discount").value !== "other"; renderCart(); };
+$("discountOther").oninput = renderCart;
+$("extra").onchange = () => { $("extraOther").hidden = $("extra").value !== "other"; renderCart(); };
+$("extraOther").oninput = renderCart;
+function resetAdjustments() {
+    $("discount").value = "0"; $("discountOther").value = ""; $("discountOther").hidden = true;
+    $("extra").value = "0"; $("extraOther").value = ""; $("extraOther").hidden = true;
+}
 function productModalOpen(id = null) {
     editing = id;
-    let p = products.find((x) => x.id === id);
+    let p = products.find(x => x.id === id);
     $("modalTitle").textContent = p ? "Editar producto" : "Nuevo producto";
-    $("pName").value = p?.name || "";
-    $("pCategory").value = p?.cat || "Principales";
-    $("pPrice").value = p?.price ?? "";
+    $("pName").value = p?.name || ""; $("pCategory").value = p?.cat || "Principales";
+    $("pPrice").value = p?.price ?? ""; $("pStock").value = p?.stock ?? Math.floor(Math.random() * 26) + 5;
     pm.show();
 }
 $("newProduct").onclick = () => productModalOpen();
-$("manageRows").onclick = (e) => {
-    let edit = e.target.closest("[data-edit]"),
-        del = e.target.closest("[data-del]");
+$("manageRows").onclick = e => {
+    let edit = e.target.closest("[data-edit]"), del = e.target.closest("[data-del]");
     if (edit) productModalOpen(Number(edit.dataset.edit));
     if (del) {
-        let p = products.find((x) => x.id == del.dataset.del);
-        if (confirm(`¿Eliminar "${p.name}" del catálogo?`)) {
-            products = products.filter((x) => x !== p);
-            cart = cart.filter((x) => x.id !== p.id);
-            all();
-            note("Producto eliminado.");
+        let p = products.find(x => x.id == del.dataset.del);
+        if (confirm(`¿Eliminar "${p.name}" del catálogo? Esta acción no se puede deshacer.`)) {
+            products = products.filter(x => x !== p); cart = cart.filter(x => x.id !== p.id);
+            all(); note("Producto eliminado.");
         }
     }
 };
 $("manageSearch").oninput = renderManage;
-$("productForm").onsubmit = (e) => {
+$("productForm").onsubmit = e => {
     e.preventDefault();
-    let p = {
-        name: $("pName").value.trim(),
-        cat: $("pCategory").value,
-        price: Number($("pPrice").value),
-    };
-    if (!p.name || p.price < 0) return;
+    let p = { name: $("pName").value.trim(), cat: $("pCategory").value, price: Number($("pPrice").value), stock: Number($("pStock").value) };
+    if (!p.name || p.price < 0 || p.stock < 0 || !Number.isInteger(p.stock)) return note("Revisá el precio y el stock ingresados.");
     if (editing) {
-        Object.assign(
-            products.find((x) => x.id === editing),
-            p,
-        );
-        cart.forEach((x) => {
-            if (x.id === editing) Object.assign(x, p);
-        });
+        if (!confirm("¿Confirmás los cambios de producto, precio y stock?")) return;
+        Object.assign(products.find(x => x.id === editing), p);
+        cart = cart.filter(x => { let product = products.find(y => y.id === x.id); if (!product) return false; x.price = product.price; x.name = product.name; x.cat = product.cat; if (x.qty > product.stock) x.qty = product.stock; return x.qty > 0; });
         note("Producto actualizado.");
-    } else {
-        products.push({ id: nextId++, ...p });
-        note("Producto agregado al catálogo.");
-    }
-    pm.hide();
-    all();
+    } else { products.push({ id: nextId++, ...p }); note("Producto agregado al catálogo."); }
+    pm.hide(); all();
 };
 $("checkout").onclick = () => {
-    $("payTotal").textContent = money(total());
-    $("received").value = "";
-    $("method").value = "Efectivo";
-    $("received").disabled = false;
-    $("change").textContent = money(0);
-    paym.show();
+    if (cart.some(x => x.qty > products.find(p => p.id === x.id).stock)) return note("Revisá el stock disponible antes de cobrar.");
+    $("payTotal").textContent = money(total()); $("received").value = ""; $("method").value = "Efectivo";
+    $("received").disabled = false; $("change").textContent = money(0); paym.show();
 };
-function change() {
-    let n = Number($("received").value) || 0;
-    $("change").textContent = money(Math.max(0, n - total()));
-}
+function change() { let n = Number($("received").value) || 0; $("change").textContent = money(Math.max(0, n - total())); }
 $("received").oninput = change;
-$("method").onchange = () => {
-    $("received").disabled = $("method").value !== "Efectivo";
-    if ($("received").disabled) $("received").value = total();
-    change();
-};
-$("payForm").onsubmit = (e) => {
+$("method").onchange = () => { $("received").disabled = $("method").value !== "Efectivo"; if ($("received").disabled) $("received").value = total(); change(); };
+$("payForm").onsubmit = e => {
     e.preventDefault();
-    let method = $("method").value,
-        amount = Number($("received").value) || 0;
-    if (method === "Efectivo" && amount < total()) {
-        note("El importe recibido no alcanza para cubrir el total.");
-        return;
-    }
-    let sale = {
-        id: sales.length + 1,
-        date: new Date().toLocaleString("es-AR"),
-        method,
-        total: total(),
-        qty: cart.reduce((s, p) => s + p.qty, 0),
-        lines: cart.map((x) => ({ ...x })),
-    };
-    sales.push(sale);
-    let print = $("print").checked;
-    cart = [];
-    paym.hide();
-    all();
-    note("Venta registrada correctamente.");
-    if (print) printSale(sale);
+    let method = $("method").value, amount = Number($("received").value) || 0, finalTotal = total();
+    if (method === "Efectivo" && amount < finalTotal) return note("El importe recibido no alcanza para cubrir el total.");
+    if (cart.some(x => x.qty > products.find(p => p.id === x.id).stock)) return note("El stock cambió. Revisá el pedido.");
+    let sale = { id: nextSaleId++, date: new Date().toLocaleString("es-AR"), method, subtotal: subtotal(), discount: discountValue(), extra: extraValue(), total: finalTotal, qty: cart.reduce((s, p) => s + p.qty, 0), lines: cart.map(x => ({ ...x })), status: "Confirmada", shift: currentShift.shift };
+    sale.lines.forEach(line => { products.find(p => p.id === line.id).stock -= line.qty; });
+    sales.push(sale); currentShift.sales.push(sale);
+    let shouldPrint = $("print").checked;
+    cart = []; resetAdjustments(); paym.hide(); all(); note("Venta registrada correctamente.");
+    if (shouldPrint) printSale(sale);
 };
 function printSale(s) {
     let w = window.open("", "_blank", "width=420,height=650");
-    if (!w) {
-        note("El navegador bloqueó la ventana de impresión.");
-        return;
-    }
-    w.document.write(
-        `<html><head><title>Comanda</title><style>body{font:14px Arial;padding:24px}h2,p{text-align:center}table{width:100%;margin:25px 0}td{padding:8px 0;border-bottom:1px dashed #aaa}td:last-child{text-align:right}.total{text-align:right;font-size:18px;font-weight:bold}</style></head><body><h2>Pepinos Rotisería</h2><p>Comanda #${s.id}<br>${s.date}</p><table>${s.lines.map((x) => `<tr><td>${esc(x.name)} x${x.qty}</td><td>${money(x.price * x.qty)}</td></tr>`).join("")}</table><p class="total">TOTAL: ${money(s.total)}</p><p>Pago: ${s.method}</p></body></html>`,
-    );
-    w.document.close();
-    w.focus();
-    w.print();
+    if (!w) return note("El navegador bloqueó la ventana de impresión.");
+    w.document.write(`<html><head><title>Comanda</title><style>body{font:14px Arial;padding:24px}h2,p{text-align:center}table{width:100%;margin:25px 0}td{padding:8px 0;border-bottom:1px dashed #aaa}td:last-child{text-align:right}.total{text-align:right;font-size:18px;font-weight:bold}</style></head><body><h2>Pepinos Rotisería</h2><p>Comanda #${s.id}<br>${s.date}</p><table>${s.lines.map(x => `<tr><td>${esc(x.name)} x${x.qty}</td><td>${money(x.price * x.qty)}</td></tr>`).join("")}<tr><td>Subtotal</td><td>${money(s.subtotal)}</td></tr><tr><td>Descuento</td><td>− ${money(s.discount)}</td></tr><tr><td>Adicional</td><td>${money(s.extra)}</td></tr></table><p class="total">TOTAL: ${money(s.total)}</p><p>Pago: ${s.method}</p></body></html>`);
+    w.document.close(); w.focus(); w.print();
 }
-$("cashAction").onclick = () => {
-    cashOpen = !cashOpen;
-    renderCash();
-    note(cashOpen ? "Caja abierta." : "Caja cerrada.");
+$("historyRows").onclick = e => {
+    let b = e.target.closest("[data-void]"); if (!b) return;
+    let sale = sales.find(s => s.id == b.dataset.void);
+    if (!sale || sale.status === "Anulada") return;
+    if (!confirm(`¿Anular la comanda #${sale.id}? Se devolverán los productos al stock.`)) return;
+    sale.status = "Anulada";
+    sale.lines.forEach(line => { let p = products.find(x => x.id === line.id); if (p) p.stock += line.qty; });
+    all(); note("Comanda anulada y stock restituido.");
 };
-$("shift").onchange = renderCash;
-$("today")?.textContent;
+$("openingCash").onchange = () => {
+    if (!cashOpen || activeSales().length || currentShift.withdrawals.length) return;
+    openingCash = Math.max(0, Number($("openingCash").value) || 0);
+    currentShift.openingCash = openingCash; renderCash();
+};
+$("withdrawAction").onclick = () => {
+    let amount = Number($("withdrawAmount").value), reason = $("withdrawReason").value.trim();
+    if (!amount || amount < 1 || !reason) return note("Ingresá un importe y un motivo obligatorio.");
+    if (amount > cashInHand()) return note("El retiro supera el efectivo disponible en caja.");
+    let withdrawal = { amount, reason, date: new Date().toLocaleString("es-AR") };
+    currentShift.withdrawals.push(withdrawal); withdrawals.push(withdrawal);
+    $("withdrawAmount").value = ""; $("withdrawReason").value = ""; renderCash(); note("Retiro registrado.");
+};
+$("cashAction").onclick = () => {
+    if (cashOpen) {
+        if (!confirm("¿Confirmás el cierre de caja?")) return;
+        let closedAt = new Date().toLocaleString("es-AR"), done = activeSales();
+        cashHistory.push({ shift: currentShift.shift, opened: currentShift.opened, closed: closedAt, salesCount: currentShift.sales.length, voidCount: currentShift.sales.filter(s => s.status === "Anulada").length, total: done.reduce((s, x) => s + x.total, 0), cashSales: done.filter(s => s.method === "Efectivo").reduce((s, x) => s + x.total, 0), finalCash: cashInHand(), openingCash: currentShift.openingCash, withdrawals: [...currentShift.withdrawals] });
+        cashOpen = false; currentShift = null;
+        note("Caja cerrada correctamente.");
+    } else {
+        cashOpen = true; openingCash = 20000;
+        currentShift = { shift: $("shift").value, opened: new Date().toLocaleString("es-AR"), openingCash, sales: [], withdrawals: [] };
+        note("Nueva caja abierta.");
+    }
+    all();
+};
+$("shift").onchange = () => { if (currentShift && cashOpen) currentShift.shift = $("shift").value; renderCash(); };
 all();
