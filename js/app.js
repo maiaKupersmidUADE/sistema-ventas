@@ -58,6 +58,8 @@ function renderCash() {
     $("cashTotal").textContent = money(activeSales().reduce((s, x) => s + x.total, 0));
     $("cashExpected").textContent = money(cashInHand());
     $("withdrawTotal").textContent = money(currentShift ? currentShift.withdrawals.reduce((s, w) => s + w.amount, 0) : 0);
+    const methods = ["Efectivo", "Débito", "Crédito", "Transferencia"];
+    $("paymentBreakdown").innerHTML = methods.map(method => `<p>${method}<b>${money(activeSales().filter(s => s.method === method).reduce((sum, s) => sum + s.total, 0))}</b></p>`).join("");
     $("openingCash").value = currentShift ? currentShift.openingCash : "";
     $("openingCash").disabled = !cashOpen || activeSales().length > 0 || (currentShift && currentShift.withdrawals.length > 0);
     $("shift").value = currentShift ? currentShift.shift : $("shift").value;
