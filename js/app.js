@@ -105,28 +105,9 @@ function navigateTo(viewName, button) {
     $("crumb").textContent = button.textContent.trim() + " / " + (viewName === "ventas" ? "Nueva venta" : button.textContent.trim());
     renderHistory();
 }
-document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => {
-    if (b.dataset.view === "productos" && !productsUnlocked) {
-        pendingProductNavigation = b;
-        $("productPassword").value = "";
-        $("productPasswordError").hidden = true;
-        accessModal.show();
-        return;
-    }
-    if (b.dataset.view !== "productos") productsUnlocked = false;
-    navigateTo(b.dataset.view, b);
-});
-$("productAccessForm").onsubmit = e => {
-    e.preventDefault();
-    if ($("productPassword").value !== PRODUCT_PASSWORD) {
-        $("productPasswordError").hidden = false;
-        $("productPassword").focus();
-        return;
-    }
-    productsUnlocked = true;
-    accessModal.hide();
-    if (pendingProductNavigation) navigateTo("productos", pendingProductNavigation);
-};
+document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>navigateTo(b.dataset.view,b));
+function requestProductPassword(message,action){pendingProductAction=action;$("productAccessMessage").textContent=message;$("productPassword").value="";$("productPasswordError").hidden=true;accessModal.show();}
+$("productAccessForm").onsubmit=e=>{e.preventDefault();if($("productPassword").value!==PRODUCT_PASSWORD){$("productPasswordError").hidden=false;$("productPassword").focus();return;}accessModal.hide();let action=pendingProductAction;pendingProductAction=null;if(action)action();};
 $("filters").onclick = e => {
     let b = e.target.closest("[data-cat]"); if (!b) return;
     cat = b.dataset.cat;
@@ -157,25 +138,12 @@ function resetAdjustments() {
     $("discount").value = "0"; $("discountOther").value = ""; $("discountOther").hidden = true;
     $("extra").value = "0"; $("extraOther").value = ""; $("extraOther").hidden = true;
 }
-function productModalOpen(id = null) {
-    editing = id;
-    let p = products.find(x => x.id === id);
-    $("modalTitle").textContent = p ? "Editar producto" : "Nuevo producto";
-    $("pName").value = p?.name || ""; $("pCategory").value = p?.cat || "Principales";
-    $("pPrice").value = p?.price ?? ""; $("pStock").value = p?.stock ?? Math.floor(Math.random() * 26) + 5;
-    pm.show();
-}
-$("newProduct").onclick = () => productModalOpen();
-$("manageRows").onclick = e => {
-    let edit = e.target.closest("[data-edit]"), del = e.target.closest("[data-del]");
-    if (edit) productModalOpen(Number(edit.dataset.edit));
-    if (del) {
-        let p = products.find(x => x.id == del.dataset.del);
-        if (confirm(`¿Eliminar "${p.name}" del catálogo? Esta acción no se puede deshacer.`)) {
-            products = products.filter(x => x !== p); cart = cart.filter(x => x.id !== p.id);
-            all(); note("Producto eliminado.");
-        }
-    }
+function productModalOpen(id=null,category="Empanadas"){editing=id;let p=products.find(x=>x.id===id);$("modalTitle").textContent=p?"Editar producto":"Nuevo producto";$("pName").value=p?.name||"";$("pCategory").value=p?.cat||category;$("pSubcategory").value=p?.subcat||"";$("pPrice").value=p?.price??"";$("pStock").value=p?.stock??0;pm.show();}
+$("manageSections").onclick=e=>{
+ let create=e.target.closest("[data-new-product]"),edit=e.target.closest("[data-edit]"),del=e.target.closest("[data-del]");
+ if(create)requestProductPassword("Ingresá la contraseña para crear un producto.",()=>productModalOpen(null,create.dataset.newProduct));
+ if(edit)requestProductPassword("Ingresá la contraseña para editar este producto.",()=>productModalOpen(Number(edit.dataset.edit)));
+ if(del)requestProductPassword("Ingresá la contraseña para eliminar este producto.",()=>{let p=products.find(x=>x.id==del.dataset.del);if(p&&confirm('¿Eliminar "'+p.name+'" del catálogo? Esta acción no se puede deshacer.')){products=products.filter(x=>x!==p);cart=cart.filter(x=>x.id!==p.id);all();note("Producto eliminado.");}});
 };
 $("manageSearch").oninput = renderManage;
 $("productForm").onsubmit = e => {
