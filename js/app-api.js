@@ -37,6 +37,9 @@ function showApp(){
  const productsNav=document.querySelector('[data-view="productos"]');
  if(productsNav)productsNav.hidden=!canManageCatalog;
  $("newManageCategory").hidden=!canManageCatalog;
+ $("appModeLabel").textContent="　　Sistema conectado";
+ $("storageLabel").textContent="Guardado en la base del comercio";
+ $("cashControlDescription").textContent="El cierre finaliza el turno actual. Podés abrir una nueva caja cuando lo necesites.";
 }
 async function loadSession(){
  try{
