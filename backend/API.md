@@ -29,6 +29,9 @@ Base local del Worker: `http://localhost:8787`. El frontend conectado se abre co
 ## Ventas
 
 - `GET /api/sales?limit=50`: lista las últimas ventas (máximo 100).
+- `GET /api/sales?cashSessionId=...`: lista las ventas de una caja.
+- `GET /api/sales?id=...`: devuelve una venta con el detalle de sus productos.
+- `POST /api/sales/void`: recibe `{ "saleId": "...", "reason": "..." }`. Solo owner, admin o manager. Anula una venta confirmada, restituye el stock controlado y registra auditoría.
 - `POST /api/sales`: recibe, por ejemplo:
 
 ```json
@@ -53,4 +56,4 @@ Medios de pago admitidos: `cash`, `debit`, `credit`, `transfer`. Para pagos no e
 - Las solicitudes que modifican datos (`POST`, `PATCH`, `DELETE`) deben enviar un header `Origin` exactamente igual a `APP_ORIGIN`.
 - Para que la cookie funcione, el navegador debe enviar credenciales en las solicitudes cross-origin (`credentials: "include"`).
 - Los importes se expresan como enteros de pesos argentinos, nunca como decimales ni strings formateados.
-- El frontend conectado está disponible en modo opt-in mediante `?api=1`; el modo de demostración original sigue siendo el predeterminado. Estas rutas son una primera versión; antes de producción requieren pruebas de integración, controles adicionales y pruebas completas del flujo.
+- El frontend conectado está disponible en modo opt-in mediante `?api=1`; permite iniciar sesión, administrar el catálogo, operar caja, confirmar ventas, consultar historial y anular ventas con motivo; el modo de demostración original sigue siendo el predeterminado. Estas rutas son una primera versión; antes de producción requieren pruebas de integración, controles adicionales y pruebas completas del flujo.
