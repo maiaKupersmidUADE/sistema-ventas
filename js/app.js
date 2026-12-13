@@ -116,6 +116,42 @@ function navigateTo(viewName, button) {
     renderHistory();
 }
 document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>navigateTo(b.dataset.view,b));
+function productModalOpen(product=null,category="Empanadas"){
+ editing=product?product.id:null;
+ $("productForm").reset();
+ $("modalTitle").textContent=product?"Editar producto":"Nuevo producto";
+ $("pName").value=product?product.name:"";
+ $("pCategory").value=product?product.cat:category;
+ $("pSubcategory").value=product?product.subcat||"":"";
+ $("pPrice").value=product?product.price:"";
+ $("pStock").value=product?product.stock:0;
+ pm.show();
+}
+$("productForm").onsubmit=e=>{
+ e.preventDefault();
+ let name=$("pName").value.trim(),category=$("pCategory").value,subcat=$("pSubcategory").value.trim();
+ let price=Number($("pPrice").value),stock=Number($("pStock").value);
+ if(!name||!Number.isFinite(price)||price<0||!Number.isInteger(stock)||stock<0)return note("Revisá el nombre, el precio y el stock ingresados.");
+ let duplicate=products.find(p=>p.name.toLowerCase()===name.toLowerCase()&&p.id!==editing);
+ if(duplicate)return note("Ya existe un producto con ese nombre.");
+ if(editing!==null){
+  let product=products.find(p=>p.id===editing);if(!product)return note("No encontramos el producto que querés editar.");
+  Object.assign(product,{name,cat:category,subcat,price,stock});
+  cart.forEach(row=>{if(row.id===product.id)Object.assign(row,{name,cat:category,subcat,price});});
+  note("Producto actualizado correctamente.");
+ }else{
+  products.push({id:nextId++,name,cat:category,subcat,price,stock});
+  note("Producto creado correctamente.");
+ }
+ editing=null;pm.hide();all();
+};
+$("manageSearch").oninput=renderManage;
+$("manageSections").onclick=e=>{
+ let add=e.target.closest("[data-new-product]"),edit=e.target.closest("[data-edit]"),del=e.target.closest("[data-del]");
+ if(add){let category=add.dataset.newProduct;requestProductPassword("Ingresá la contraseña para crear un producto.",()=>productModalOpen(null,category));return;}
+ if(edit){let product=products.find(p=>p.id===Number(edit.dataset.edit));if(product)requestProductPassword("Ingresá la contraseña para editar este producto.",()=>productModalOpen(product));return;}
+ if(del){let product=products.find(p=>p.id===Number(del.dataset.del));if(!product)return;requestProductPassword("Ingresá la contraseña para eliminar "+product.name+".",()=>{if(!confirm("¿Querés eliminar "+product.name+"?"))return;products=products.filter(p=>p.id!==product.id);cart=cart.filter(p=>p.id!==product.id);all();note("Producto eliminado.");});}
+};
 function requestProductPassword(message,action){pendingProductAction=action;$("productAccessMessage").textContent=message;$("productPassword").value="";$("productPasswordError").hidden=true;accessModal.show();}
 $("productAccessForm").onsubmit=e=>{e.preventDefault();if($("productPassword").value!==PRODUCT_PASSWORD){$("productPasswordError").hidden=false;$("productPassword").focus();return;}accessModal.hide();let action=pendingProductAction;pendingProductAction=null;if(action)action();};
 $("catalogActions").onclick=e=>{
