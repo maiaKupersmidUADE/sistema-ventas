@@ -305,11 +305,12 @@ async function handleCash(request, env, user, action) {
                 COALESCE((SELECT SUM(amount_ars) FROM cash_movements WHERE tenant_id = ? AND cash_session_id = ? AND type = 'withdrawal'), 0) AS withdrawals
         `).bind(user.tenant_id, session.id, user.tenant_id, session.id).first();
         const expected = session.opening_amount_ars + totals.cashSales - totals.withdrawals;
+        const closedAt = new Date().toISOString();
         const results = await env.DB.batch([
-            env.DB.prepare("UPDATE cash_sessions SET closing_amount_ars = ?, closed_by = ?, status = 'closed', closed_at = datetime('now') WHERE id = ? AND tenant_id = ? AND status = 'open'")
-                .bind(body.closingAmountArs, user.id, session.id, user.tenant_id),
-            env.DB.prepare("INSERT INTO audit_log (id, tenant_id, user_id, action, entity_type, entity_id, details_json) VALUES (?, ?, ?, 'cash.closed', 'cash_session', ?, ?)")
-                .bind(randomId(), user.tenant_id, user.id, session.id, JSON.stringify({ expectedAmountArs: expected, closingAmountArs: body.closingAmountArs, differenceArs: body.closingAmountArs - expected }))
+            env.DB.prepare("UPDATE cash_sessions SET closing_amount_ars = ?, closed_by = ?, status = 'closed', closed_at = ? WHERE id = ? AND tenant_id = ? AND status = 'open'")
+                .bind(body.closingAmountArs, user.id, closedAt, session.id, user.tenant_id),
+            env.DB.prepare("INSERT INTO audit_log (id, tenant_id, user_id, action, entity_type, entity_id, details_json) SELECT ?, ?, ?, 'cash.closed', 'cash_session', ?, ? WHERE EXISTS (SELECT 1 FROM cash_sessions WHERE id = ? AND tenant_id = ? AND closed_by = ? AND closed_at = ? AND status = 'closed')")
+                .bind(randomId(), user.tenant_id, user.id, session.id, JSON.stringify({ expectedAmountArs: expected, closingAmountArs: body.closingAmountArs, differenceArs: body.closingAmountArs - expected }), session.id, user.tenant_id, user.id, closedAt)
         ]);
         if (!results[0]?.meta?.changes) return json({ error: 'La caja ya fue cerrada.' }, 409);
         return json({ ok: true, summary: { openingAmountArs: session.opening_amount_ars, cashSales: totals.cashSales, withdrawals: totals.withdrawals, expectedAmountArs: expected, closingAmountArs: body.closingAmountArs, differenceArs: body.closingAmountArs - expected } });
