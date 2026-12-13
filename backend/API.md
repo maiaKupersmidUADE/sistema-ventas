@@ -1,6 +1,6 @@
 # API inicial
 
-Base local por defecto: `http://127.0.0.1:8787`. Todas las rutas privadas obtienen el comercio desde la sesión; el cliente no envía `tenant_id`.
+Base local del Worker: `http://localhost:8787`. El frontend conectado se abre con `?api=1` y usa `http://localhost:8787` por defecto. Todas las rutas privadas obtienen el comercio desde la sesión; el cliente no envía `tenant_id`.
 
 ## Autenticación
 
@@ -21,6 +21,7 @@ Base local por defecto: `http://127.0.0.1:8787`. Todas las rutas privadas obtien
 ## Caja
 
 - `GET /api/cash/current`: devuelve la caja abierta y el efectivo esperado, o `cashSession: null`.
+- `GET /api/cash/history`: devuelve las últimas 100 cajas, con ventas, anulaciones y retiros.
 - `POST /api/cash/open`: recibe `{ "shift": "day", "openingAmountArs": 10000 }`. Solo permite una caja abierta por comercio.
 - `POST /api/cash/close`: recibe `{ "closingAmountArs": 45000 }`. Owner, admin o manager. Devuelve esperado, contado y diferencia.
 - `POST /api/cash/movements`: recibe `{ "type": "withdrawal", "amountArs": 5000, "reason": "..." }`. El motivo es obligatorio.
@@ -52,4 +53,4 @@ Medios de pago admitidos: `cash`, `debit`, `credit`, `transfer`. Para pagos no e
 - Las solicitudes que modifican datos (`POST`, `PATCH`, `DELETE`) deben enviar un header `Origin` exactamente igual a `APP_ORIGIN`.
 - Para que la cookie funcione, el navegador debe enviar credenciales en las solicitudes cross-origin (`credentials: "include"`).
 - Los importes se expresan como enteros de pesos argentinos, nunca como decimales ni strings formateados.
-- Estas rutas son una primera versión; antes de producción requieren pruebas de integración, controles adicionales y conexión completa del frontend.
+- El frontend conectado está disponible en modo opt-in mediante `?api=1`; el modo de demostración original sigue siendo el predeterminado. Estas rutas son una primera versión; antes de producción requieren pruebas de integración, controles adicionales y pruebas completas del flujo.
