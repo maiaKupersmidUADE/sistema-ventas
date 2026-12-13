@@ -961,3 +961,5 @@ header {
 #loginUserLabel{font-size:11px;color:var(--muted)}
 html.api-mode .app{display:none}
 @media(max-width:600px){.login-card{padding:25px 20px}.header-user{gap:6px}#loginUserLabel{display:none}}
+
+.header-user #loginUserLabel,.header-user #logoutButton{display:none}.connected-session .header-user #loginUserLabel{display:inline}.connected-session .header-user #logoutButton{display:inline-flex}
