@@ -921,3 +921,5 @@ header {
 .sale-detail .sale-total{border-top:1px solid var(--line);padding-top:9px;color:var(--ink)}
 .sale-detail .sale-total strong{font-size:17px;color:var(--gd)}
 @media(max-width:600px){.cash-detail-summary{grid-template-columns:1fr 1fr}.sale-detail{padding:12px}}
+
+.access-error[hidden],.withdraw-error[hidden]{display:none!important}
