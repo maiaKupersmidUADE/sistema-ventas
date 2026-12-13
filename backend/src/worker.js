@@ -317,20 +317,21 @@ async function handleCash(request, env, user, action) {
         if (!body || !validMoney(body.closingAmountArs)) return json({ error: 'Indicá el efectivo contado al cierre.' }, 400);
         const session = await getOpenCash(env, user.tenant_id);
         if (!session) return json({ error: 'No hay una caja abierta.' }, 409);
-        const totals = await env.DB.prepare(`
-            SELECT
-                COALESCE((SELECT SUM(total_ars) FROM sales WHERE tenant_id = ? AND cash_session_id = ? AND payment_method = 'cash' AND status = 'confirmed'), 0) AS cashSales,
-                COALESCE((SELECT SUM(amount_ars) FROM cash_movements WHERE tenant_id = ? AND cash_session_id = ? AND type = 'withdrawal'), 0) AS withdrawals
-        `).bind(user.tenant_id, session.id, user.tenant_id, session.id).first();
-        const expected = session.opening_amount_ars + totals.cashSales - totals.withdrawals;
         const closedAt = new Date().toISOString();
         const results = await env.DB.batch([
             env.DB.prepare("UPDATE cash_sessions SET closing_amount_ars = ?, closed_by = ?, status = 'closed', closed_at = ? WHERE id = ? AND tenant_id = ? AND status = 'open'")
                 .bind(body.closingAmountArs, user.id, closedAt, session.id, user.tenant_id),
-            env.DB.prepare("INSERT INTO audit_log (id, tenant_id, user_id, action, entity_type, entity_id, details_json) SELECT ?, ?, ?, 'cash.closed', 'cash_session', ?, ? WHERE EXISTS (SELECT 1 FROM cash_sessions WHERE id = ? AND tenant_id = ? AND closed_by = ? AND closed_at = ? AND status = 'closed')")
-                .bind(randomId(), user.tenant_id, user.id, session.id, JSON.stringify({ expectedAmountArs: expected, closingAmountArs: body.closingAmountArs, differenceArs: body.closingAmountArs - expected }), session.id, user.tenant_id, user.id, closedAt)
+            env.DB.prepare(`
+                SELECT
+                    COALESCE((SELECT SUM(total_ars) FROM sales WHERE tenant_id = ? AND cash_session_id = ? AND payment_method = 'cash' AND status = 'confirmed'), 0) AS cashSales,
+                    COALESCE((SELECT SUM(amount_ars) FROM cash_movements WHERE tenant_id = ? AND cash_session_id = ? AND type = 'withdrawal'), 0) AS withdrawals
+            `).bind(user.tenant_id, session.id, user.tenant_id, session.id)
         ]);
         if (!results[0]?.meta?.changes) return json({ error: 'La caja ya fue cerrada.' }, 409);
+        const totals = results[1]?.results?.[0] || { cashSales: 0, withdrawals: 0 };
+        const expected = session.opening_amount_ars + totals.cashSales - totals.withdrawals;
+        await env.DB.prepare("INSERT INTO audit_log (id, tenant_id, user_id, action, entity_type, entity_id, details_json) VALUES (?, ?, ?, 'cash.closed', 'cash_session', ?, ?)")
+            .bind(randomId(), user.tenant_id, user.id, session.id, JSON.stringify({ expectedAmountArs: expected, closingAmountArs: body.closingAmountArs, differenceArs: body.closingAmountArs - expected })).run();
         return json({ ok: true, summary: { openingAmountArs: session.opening_amount_ars, cashSales: totals.cashSales, withdrawals: totals.withdrawals, expectedAmountArs: expected, closingAmountArs: body.closingAmountArs, differenceArs: body.closingAmountArs - expected } });
     }
     if (action === 'movement' && request.method === 'POST') {
