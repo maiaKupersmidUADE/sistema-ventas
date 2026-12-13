@@ -28,15 +28,18 @@ Pepinos utiliza actualmente Datalive. Se toma como referencia del rubro su opera
 
 - Migración inicial con comercios, usuarios, membresías, sesiones, categorías, productos, cajas, ventas, ítems, movimientos y auditoría.
 - Worker con health check, configuración inicial de un primer comercio, inicio/cierre de sesión y consulta de sesión.
-- Endpoints iniciales de lectura y administración de categorías y productos, siempre acotados al comercio de la sesión.
+- Endpoints de categorías y productos, siempre acotados al comercio de la sesión.
+- Primera API de caja: consultar caja abierta, abrir, cerrar con cálculo de efectivo esperado y registrar retiros con motivo obligatorio.
+- Primera API de ventas: confirmar ventas con precios recalculados en servidor, snapshots de productos, actualización de stock cuando está configurado, auditoría y clave de idempotencia para evitar duplicados por reintentos.
+- Migración de idempotencia por comercio y restricción para impedir dos cajas abiertas simultáneamente en el mismo comercio.
 - Contraseñas derivadas con PBKDF2-SHA-256 y salt aleatorio. Las sesiones usan tokens aleatorios; en D1 se almacena su SHA-256, no el token de sesión.
 
 ## Antes de usar con ventas reales
 
-Esta entrega es la base de infraestructura, no reemplaza todavía el prototipo ni está lista para operar una caja real. Faltan:
+Esta entrega es una base de infraestructura y API inicial; no reemplaza todavía el prototipo ni está lista para operar una caja real. Las rutas de ventas y caja aún requieren pruebas automatizadas y de integración. Faltan:
 1. Crear D1, aplicar migraciones y configurar secretos/dominio.
 2. Añadir límites de intentos de login, recuperación de contraseña y gestión de sesiones.
-3. Completar API de ventas, caja y auditoría; ampliar los permisos por operación y reforzar límites de intentos de acceso.
+3. Revisar y ampliar los permisos por operación, añadir límites de intentos de acceso y completar operaciones pendientes (anulación controlada, ingresos de caja y reportes).
 4. Conectar el frontend a la API y eliminar todos los datos simulados.
 5. Añadir copias automáticas verificadas y pruebas de restauración.
 6. Probar importes, concurrencia, impresión, cierres y recuperación antes de migrar el uso diario.
