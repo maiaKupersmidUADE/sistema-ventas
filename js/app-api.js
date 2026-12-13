@@ -127,6 +127,7 @@ async function refreshAll(){
  ]);
  categories=cats.categories||[];
  products=(prods.products||[]).filter(p=>p.active!==0).map(p=>({id:p.id,name:p.name,categoryId:p.categoryId,cat:p.categoryName,subcat:p.description||"",price:p.priceArs,stock:p.stockQuantity}));
+ cart=cart.map(row=>{const latest=products.find(p=>p.id===row.id);return latest?{...latest,qty:row.qty}:null;}).filter(Boolean);
  cashSession=cash.cashSession?{...cash.cashSession,shift:cash.cashSession.shift}:null;
  sales=salesData.sales||[];cashSessions=history.cashSessions||[];
  renderProducts();renderCart();renderManage();renderCash();renderHistory();
@@ -195,7 +196,7 @@ $("received").oninput=()=>{invalidatePendingSale();updatePay();};
 $("method").onchange=()=>{invalidatePendingSale();$("received").disabled=$("method").value!=="Efectivo";$("cashQuickAmounts").hidden=$("method").value!=="Efectivo";if($("received").disabled)$("received").value=total();updatePay();};
 $("cashQuickAmounts").onclick=e=>{
  const b=e.target.closest("[data-received]");if(!b)return;
- $("received").value=b.dataset.received==="exact"?total():Number(b.dataset.received);updatePay();
+ invalidatePendingSale();$("received").value=b.dataset.received==="exact"?total():Number(b.dataset.received);updatePay();
 };
 $("payForm").onsubmit=async e=>{
  e.preventDefault();
