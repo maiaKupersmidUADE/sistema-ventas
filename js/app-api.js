@@ -21,14 +21,14 @@ function api(path,options={}){
  });
 }
 function loginScreen(message=""){
- document.body.classList.add("api-mode");
+ document.documentElement.classList.add("api-mode");
  $("loginScreen").hidden=false;
  $("loginError").textContent=message;
  $("loginError").hidden=!message;
 }
 function showApp(){
  $("loginScreen").hidden=true;
- document.body.classList.remove("api-mode");
+ document.documentElement.classList.remove("api-mode");
  $("crumb").textContent="Ventas / Nueva venta";
  $("cashTop").textContent=tenant?.name||"Comercio";
  $("loginUserLabel").textContent=user?.fullName||user?.email||"Usuario";
