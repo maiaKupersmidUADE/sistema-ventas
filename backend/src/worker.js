@@ -80,12 +80,12 @@ async function readJson(request) {
     }
 }
 
-async function createSession(db, userId) {
+async function createSession(db, userId, tenantId) {
     const token = randomToken();
     const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400000).toISOString();
     await db.prepare(
-        "INSERT INTO sessions (id, user_id, token_hash, expires_at) VALUES (?, ?, ?, ?)"
-    ).bind(randomId(), userId, await sha256(token), expiresAt).run();
+        "INSERT INTO sessions (id, user_id, tenant_id, token_hash, expires_at) VALUES (?, ?, ?, ?, ?)"
+    ).bind(randomId(), userId, tenantId, await sha256(token), expiresAt).run();
     return token;
 }
 
@@ -98,8 +98,8 @@ async function currentUser(request, env) {
                tenants.name AS tenant_name, tenants.slug AS tenant_slug, memberships.role
         FROM sessions
         JOIN users ON users.id = sessions.user_id
-        JOIN memberships ON memberships.user_id = users.id
-        JOIN tenants ON tenants.id = memberships.tenant_id
+        JOIN memberships ON memberships.user_id = users.id AND memberships.tenant_id = sessions.tenant_id
+        JOIN tenants ON tenants.id = sessions.tenant_id
         WHERE sessions.token_hash = ?
           AND julianday(sessions.expires_at) > julianday('now')
           AND users.status = 'active'
@@ -143,7 +143,7 @@ async function handleSetup(request, env) {
         env.DB.prepare("INSERT INTO memberships (id, tenant_id, user_id, role) VALUES (?, ?, ?, 'owner')")
             .bind(randomId(), tenantId, userId)
     ]);
-    const token = await createSession(env.DB, userId);
+    const token = await createSession(env.DB, userId, tenantId);
     return json({ ok: true, tenant: { id: tenantId, name: tenantName, slug }, user: { id: userId, email, fullName, role: "owner" } }, 201, {
         "Set-Cookie": cookie(token, SESSION_DAYS * 86400)
     });
@@ -169,7 +169,7 @@ async function handleLogin(request, env) {
     if (!row) return json({ error: "Credenciales incorrectas." }, 401);
     const attempt = await hashPassword(body.password, row.password_salt, row.password_iterations);
     if (attempt !== row.password_hash) return json({ error: "Credenciales incorrectas." }, 401);
-    const token = await createSession(env.DB, row.id);
+    const token = await createSession(env.DB, row.id, row.tenant_id);
     return json({
         ok: true,
         user: { id: row.id, email: row.email, fullName: row.full_name, role: row.role },
