@@ -353,21 +353,92 @@ async function handleCash(request, env, user, action) {
 }
 
 async function handleSales(request, env, user) {
+    const url = new URL(request.url);
     if (request.method === 'GET') {
-        const limit = Math.min(100, Math.max(1, Number(new URL(request.url).searchParams.get('limit')) || 50));
-        const rows = await env.DB.prepare(`
-            SELECT s.id, s.status, s.subtotal_ars AS subtotalArs, s.discount_ars AS discountArs,
-                   s.extra_ars AS extraArs, s.total_ars AS totalArs, s.payment_method AS paymentMethod,
-                   s.received_ars AS receivedArs, s.change_ars AS changeArs, s.created_at AS createdAt,
+        const saleId = url.searchParams.get('id');
+        if (saleId) {
+            const sale = await env.DB.prepare(`
+                SELECT s.id, s.cash_session_id AS cashSessionId, s.status,
+                       s.subtotal_ars AS subtotalArs, s.discount_ars AS discountArs,
+                       s.extra_ars AS extraArs, s.total_ars AS totalArs,
+                       s.payment_method AS paymentMethod, s.received_ars AS receivedArs,
+                       s.change_ars AS changeArs, s.created_at AS createdAt,
+                       s.voided_at AS voidedAt, s.void_reason AS voidReason,
+                       u.full_name AS createdBy
+                FROM sales s JOIN users u ON u.id = s.created_by
+                WHERE s.tenant_id = ? AND s.id = ?
+            `).bind(user.tenant_id, saleId).first();
+            if (!sale) return json({ error: 'Venta no encontrada.' }, 404);
+            const items = await env.DB.prepare(`
+                SELECT product_id AS productId, product_name_snapshot AS name,
+                       unit_price_ars AS unitPriceArs, quantity, line_total_ars AS lineTotalArs
+                FROM sale_items WHERE tenant_id = ? AND sale_id = ? ORDER BY rowid
+            `).bind(user.tenant_id, saleId).all();
+            return json({ sale: { ...sale, items: items.results || [] } });
+        }
+        const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50));
+        const cashSessionId = url.searchParams.get('cashSessionId');
+        const query = cashSessionId ? `
+            SELECT s.id, s.cash_session_id AS cashSessionId, s.status,
+                   s.subtotal_ars AS subtotalArs, s.discount_ars AS discountArs,
+                   s.extra_ars AS extraArs, s.total_ars AS totalArs,
+                   s.payment_method AS paymentMethod, s.received_ars AS receivedArs,
+                   s.change_ars AS changeArs, s.created_at AS createdAt,
+                   u.full_name AS createdBy
+            FROM sales s JOIN users u ON u.id = s.created_by
+            WHERE s.tenant_id = ? AND s.cash_session_id = ?
+            ORDER BY s.created_at DESC LIMIT ?
+        ` : `
+            SELECT s.id, s.cash_session_id AS cashSessionId, s.status,
+                   s.subtotal_ars AS subtotalArs, s.discount_ars AS discountArs,
+                   s.extra_ars AS extraArs, s.total_ars AS totalArs,
+                   s.payment_method AS paymentMethod, s.received_ars AS receivedArs,
+                   s.change_ars AS changeArs, s.created_at AS createdAt,
                    u.full_name AS createdBy
             FROM sales s JOIN users u ON u.id = s.created_by
             WHERE s.tenant_id = ? ORDER BY s.created_at DESC LIMIT ?
-        `).bind(user.tenant_id, limit).all();
+        `;
+        const rows = cashSessionId
+            ? await env.DB.prepare(query).bind(user.tenant_id, cashSessionId, limit).all()
+            : await env.DB.prepare(query).bind(user.tenant_id, limit).all();
         return json({ sales: rows.results || [] });
     }
     if (request.method !== 'POST') return json({ error: 'Método no permitido.' }, 405);
-    if (!canOperateCash(user)) return json({ error: 'No tenés permiso para registrar ventas.' }, 403);
     const body = await readJson(request);
+    if (url.pathname.endsWith('/void')) {
+        if (!['owner', 'admin', 'manager'].includes(user.role)) return json({ error: 'No tenés permiso para anular ventas.' }, 403);
+        const saleId = typeof body?.saleId === 'string' ? body.saleId : '';
+        const reason = typeof body?.reason === 'string' ? body.reason.trim() : '';
+        if (!saleId || reason.length < 3 || reason.length > 200) return json({ error: 'Indicá la venta y un motivo de anulación.' }, 400);
+        const sale = await env.DB.prepare("SELECT id, status FROM sales WHERE id = ? AND tenant_id = ?").bind(saleId, user.tenant_id).first();
+        if (!sale) return json({ error: 'Venta no encontrada.' }, 404);
+        if (sale.status !== 'confirmed') return json({ error: 'La venta ya fue anulada o no se puede modificar.' }, 409);
+        const items = await env.DB.prepare("SELECT product_id, quantity FROM sale_items WHERE tenant_id = ? AND sale_id = ?").bind(user.tenant_id, saleId).all();
+        const voidedAt = new Date().toISOString();
+        const statements = [
+            env.DB.prepare("UPDATE sales SET status = 'voided', voided_by = ?, voided_at = ?, void_reason = ? WHERE id = ? AND tenant_id = ? AND status = 'confirmed'")
+                .bind(user.id, voidedAt, reason, saleId, user.tenant_id)
+        ];
+        for (const item of (items.results || [])) {
+            if (item.product_id) {
+                statements.push(env.DB.prepare(`
+                    UPDATE products SET stock_quantity = CASE WHEN stock_quantity IS NULL THEN NULL ELSE stock_quantity + ? END,
+                        updated_at = datetime('now')
+                    WHERE id = ? AND tenant_id = ?
+                      AND EXISTS (SELECT 1 FROM sales WHERE id = ? AND tenant_id = ? AND status = 'voided' AND voided_by = ? AND voided_at = ?)
+                `).bind(item.quantity, item.product_id, user.tenant_id, saleId, user.tenant_id, user.id, voidedAt));
+            }
+        }
+        statements.push(env.DB.prepare(`
+            INSERT INTO audit_log (id, tenant_id, user_id, action, entity_type, entity_id, details_json)
+            SELECT ?, ?, ?, 'sale.voided', 'sale', ?, ?
+            WHERE EXISTS (SELECT 1 FROM sales WHERE id = ? AND tenant_id = ? AND status = 'voided' AND voided_by = ? AND voided_at = ?)
+        `).bind(randomId(), user.tenant_id, user.id, saleId, JSON.stringify({ reason }), saleId, user.tenant_id, user.id, voidedAt));
+        const results = await env.DB.batch(statements);
+        if (!results[0]?.meta?.changes) return json({ error: 'La venta ya fue anulada.' }, 409);
+        return json({ ok: true, saleId, status: 'voided' });
+    }
+    if (!canOperateCash(user)) return json({ error: 'No tenés permiso para registrar ventas.' }, 403);
     const requestId = typeof body?.requestId === 'string' ? body.requestId.trim() : '';
     const items = body?.items;
     const discountArs = body?.discountArs ?? 0;
@@ -414,7 +485,7 @@ async function handleSales(request, env, user) {
         statements.push(env.DB.prepare('INSERT INTO sale_items (id, tenant_id, sale_id, product_id, product_name_snapshot, unit_price_ars, quantity, line_total_ars) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
             .bind(randomId(), user.tenant_id, saleId, line.product.id, line.product.name, line.product.price_ars, line.quantity, line.lineTotalArs));
         if (line.product.stock_quantity !== null) {
-            statements.push(env.DB.prepare('UPDATE products SET stock_quantity = stock_quantity - ?, updated_at = datetime(\'now\') WHERE id = ? AND tenant_id = ?')
+            statements.push(env.DB.prepare("UPDATE products SET stock_quantity = stock_quantity - ?, updated_at = datetime('now') WHERE id = ? AND tenant_id = ?")
                 .bind(line.quantity, line.product.id, user.tenant_id));
         }
     }
@@ -462,7 +533,7 @@ export default {
                 const user = await currentUser(request, env);
                 const action = url.pathname.split('/').pop() === 'current' ? 'current' : url.pathname.split('/').pop() === 'history' ? 'history' : url.pathname.split('/').pop() === 'open' ? 'open' : url.pathname.split('/').pop() === 'close' ? 'close' : 'movement';
                 response = user ? await handleCash(request, env, user, action) : json({ error: 'Sesión requerida.' }, 401);
-            } else if (url.pathname === '/api/sales') {
+            } else if (url.pathname === '/api/sales' || url.pathname === '/api/sales/void') {
                 const user = await currentUser(request, env);
                 response = user ? await handleSales(request, env, user) : json({ error: 'Sesión requerida.' }, 401);
             } else {
