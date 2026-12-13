@@ -59,7 +59,7 @@
                 </div>
             </section>
             <section class="view" id="view-productos">
-                <div class="heading"><div><small>CATÁLOGO</small><h1>Productos</h1><p>Consultá el catálogo y el stock. Para modificar un producto se solicita contraseña.</p></div></div>
+                <div class="heading"><div><small>CATÁLOGO</small><h1>Productos</h1><p>Consultá el catálogo y el stock. Para modificar un producto se solicita contraseña.</p></div><button class="btn-main" id="newManageCategory" type="button">＋ Nueva categoría</button></div>
                 <input id="manageSearch" class="form-control search-manage" placeholder="Buscar producto...">
                 <div id="manageSections" class="manage-sections"></div>
             </section>
@@ -127,6 +127,17 @@
                     <div class="modal-footer"><button type="button" class="btn btn-light"
                             data-bs-dismiss="modal">Cancelar</button><button class="btn-main">Guardar producto</button>
                     </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade" id="categoryModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form id="categoryForm">
+                    <div class="modal-header"><h2 class="modal-title">Nueva categoría</h2><button class="btn-close" data-bs-dismiss="modal" type="button"></button></div>
+                    <div class="modal-body"><label for="categoryName">Nombre de la categoría</label><input id="categoryName" class="form-control" maxlength="40" required placeholder="Ej. Pastas"></div>
+                    <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn-main" type="submit">Crear categoría</button></div>
                 </form>
             </div>
         </div>
