@@ -959,5 +959,5 @@ header {
 .login-error[hidden]{display:none}
 .header-user{display:flex;align-items:center;gap:12px}
 #loginUserLabel{font-size:11px;color:var(--muted)}
-body.api-mode .app{display:none}
+html.api-mode .app{display:none}
 @media(max-width:600px){.login-card{padding:25px 20px}.header-user{gap:6px}#loginUserLabel{display:none}}
