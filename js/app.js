@@ -89,7 +89,7 @@ function showCashDetails(c) {
     let sold = c.sales || [];
     let saleMarkup = sold.length ? sold.map(s => `
         <article class="sale-detail">
-            <div class="sale-detail-head"><strong>Comanda #${String(s.id).padStart(4, "0")}</strong><span class="chip ${s.status === "Anulada" ? "chip-cancelled" : ""}">${esc(s.status)}</span></div>
+            <div class="sale-detail-head"><strong>Comanda #${String(s.id).padStart(4, "0")}</strong><span><span class="chip ${s.status === "Anulada" ? "chip-cancelled" : ""}">${esc(s.status)}</span> ${s.status !== "Anulada" ? `<button class="action del" data-void="${s.id}">Anular</button>` : ""}</span></div>
             <small class="text-secondary">${esc(s.date)} · ${esc(s.method)}</small>
             <div class="sale-lines">${s.lines.map(line => `<p><span>${esc(line.name)} × ${line.qty} <small>(${money(line.price)} c/u)</small></span><b>${money(line.price * line.qty)}</b></p>`).join("")}</div>
             <p>Subtotal <b>${money(s.subtotal)}</b></p><p>Descuento <b>− ${money(s.discount)}</b></p><p>Adicional <b>${money(s.extra)}</b></p>
@@ -230,15 +230,6 @@ function printSale(s) {
     w.document.write(`<html><head><title>Comanda</title><style>body{font:14px Arial;padding:24px}h2,p{text-align:center}table{width:100%;margin:25px 0}td{padding:8px 0;border-bottom:1px dashed #aaa}td:last-child{text-align:right}.total{text-align:right;font-size:18px;font-weight:bold}</style></head><body><h2>Pepinos Rotisería</h2><p>Comanda #${s.id}<br>${s.date}</p><table>${s.lines.map(x => `<tr><td>${esc(x.name)} x${x.qty}</td><td>${money(x.price * x.qty)}</td></tr>`).join("")}<tr><td>Subtotal</td><td>${money(s.subtotal)}</td></tr><tr><td>Descuento</td><td>− ${money(s.discount)}</td></tr><tr><td>Adicional</td><td>${money(s.extra)}</td></tr></table><p class="total">TOTAL: ${money(s.total)}</p><p>Pago: ${s.method}</p></body></html>`);
     w.document.close(); w.focus(); w.print();
 }
-$("historyRows").onclick = e => {
-    let b = e.target.closest("[data-void]"); if (!b) return;
-    let sale = sales.find(s => s.id == b.dataset.void);
-    if (!sale || sale.status === "Anulada") return;
-    if (!confirm(`¿Anular la comanda #${sale.id}? Se devolverán los productos al stock.`)) return;
-    sale.status = "Anulada";
-    sale.lines.forEach(line => { let p = products.find(x => x.id === line.id); if (p) p.stock += line.qty; });
-    all(); note("Comanda anulada y stock restituido.");
-};
 $("openingCash").onchange = () => {
     if (!cashOpen || activeSales().length || currentShift.withdrawals.length) return;
     openingCash = Math.max(0, Number($("openingCash").value) || 0);
@@ -269,6 +260,38 @@ $("cashAction").onclick = () => {
         note("Nueva caja abierta.");
     }
     all();
+};
+$("cashDetailContent").onclick = e => {
+    let b = e.target.closest("[data-void]");
+    if (!b) return;
+    let saleId = Number(b.dataset.void);
+    let sale = sales.find(s => s.id === saleId);
+    let historicalSale = null, historicalCash = null;
+    if (sale && currentShift && currentShift.sales.includes(sale)) {
+        historicalSale = sale;
+    } else {
+        for (let c of cashHistory) {
+            let found = c.sales.find(s => s.id === saleId);
+            if (found) { historicalSale = found; historicalCash = c; break; }
+        }
+    }
+    if (!historicalSale || historicalSale.status === "Anulada") return;
+    if (!confirm(`¿Anular la comanda #${saleId}? Se devolverán los productos al stock.`)) return;
+    historicalSale.status = "Anulada";
+    let original = sales.find(s => s.id === saleId);
+    if (original) original.status = "Anulada";
+    historicalSale.lines.forEach(line => { let p = products.find(x => x.id === line.id); if (p) p.stock += line.qty; });
+    if (historicalCash) {
+        let valid = historicalCash.sales.filter(s => s.status !== "Anulada");
+        historicalCash.voidCount = historicalCash.sales.filter(s => s.status === "Anulada").length;
+        historicalCash.total = valid.reduce((sum, s) => sum + s.total, 0);
+        historicalCash.cashSales = valid.filter(s => s.method === "Efectivo").reduce((sum, s) => sum + s.total, 0);
+        historicalCash.finalCash = historicalCash.openingCash + historicalCash.cashSales - historicalCash.withdrawals.reduce((sum, w) => sum + w.amount, 0);
+    }
+    all();
+    let box = historicalCash || currentShift;
+    if (box) showCashDetails(box);
+    note("Comanda anulada y stock restituido.");
 };
 $("cashHistoryRows").onclick = e => {
     let b = e.target.closest("[data-cash-details]");
