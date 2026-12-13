@@ -11,8 +11,8 @@ const children = [];
 let cookie = "";
 let browser;
 
-function start(command, args) {
-  const child = spawn(command, args, { stdio: "ignore", shell: isWindows });
+function start(args) {
+  const child = spawn(process.execPath, args, { stdio: "ignore", detached: !isWindows });
   children.push(child);
   return child;
 }
@@ -38,8 +38,8 @@ async function api(path, { method = "GET", body, auth = true, setup = false } = 
 }
 
 try {
-  start(isWindows ? "npx.cmd" : "npx", ["wrangler", "dev", "--config", "backend/wrangler.browser-test.toml", "--port", "8787"]);
-  start(isWindows ? "npx.cmd" : "npx", ["http-server", ".", "-p", "8788", "-c-1"]);
+  start(["node_modules/wrangler/bin/wrangler.js", "dev", "--config", "backend/wrangler.browser-test.toml", "--port", "8787"]);
+  start(["node_modules/http-server/bin/http-server", ".", "-p", "8788", "-c-1"]);
   await waitFor(apiBase + "/api/health");
   await waitFor(webBase);
 
@@ -96,5 +96,9 @@ try {
   console.log("Browser integration: login, catálogo, carrito, pago, confirmación, stock y logout: OK.");
 } finally {
   if (browser) await browser.close();
-  for (const child of children) child.kill("SIGTERM");
+  for (const child of children) {
+    if (child.pid && !isWindows) {
+      try { process.kill(-child.pid, "SIGTERM"); } catch { child.kill("SIGTERM"); }
+    } else child.kill("SIGTERM");
+  }
 }
