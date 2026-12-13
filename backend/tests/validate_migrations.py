@@ -8,18 +8,44 @@ for migration in sorted((root / "migrations").glob("*.sql")):
     db.executescript(migration.read_text(encoding="utf-8"))
 
 indexes = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
-assert "idx_sales_tenant_request" in indexes
-assert "idx_cash_one_open_per_tenant" in indexes
-assert "idx_sales_tenant_cash" in indexes
+assert {"idx_sales_tenant_request", "idx_cash_one_open_per_tenant", "idx_sales_tenant_cash"}.issubset(indexes)
+triggers = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'trigger'")}
+assert {"sessions_require_membership_insert", "sales_require_membership_insert", "cash_movements_require_membership_insert", "audit_log_require_membership_insert"}.issubset(triggers)
 sale_columns = {row[1] for row in db.execute("PRAGMA table_info(sales)")}
 assert {"voided_by", "voided_at", "void_reason"}.issubset(sale_columns)
 
-db.execute("INSERT INTO tenants (id, name, slug) VALUES ('t1', 'Comercio de prueba', 'prueba')")
-db.execute("INSERT INTO users (id, email, full_name, password_hash, password_salt, password_iterations) VALUES ('u1', 'test@example.com', 'Usuario de prueba', 'hash', 'salt', 1000)")
-db.execute("INSERT INTO cash_sessions (id, tenant_id, opened_by, shift, opening_amount_ars) VALUES ('c1', 't1', 'u1', 'day', 1000)")
+db.execute("INSERT INTO tenants (id, name, slug) VALUES ('t1', 'Comercio de prueba', 'prueba'), ('t2', 'Otro comercio', 'otro')")
+db.execute("INSERT INTO users (id, email, full_name, password_hash, password_salt, password_iterations) VALUES ('u1', 'test@example.com', 'Usuario de prueba', 'hash', 'salt', 1000), ('u2', 'other@example.com', 'Otro usuario', 'hash', 'salt', 1000)")
+db.execute("INSERT INTO memberships (id, tenant_id, user_id, role) VALUES ('m1', 't1', 'u1', 'owner'), ('m2', 't2', 'u2', 'owner')")
+db.execute("INSERT INTO cash_sessions (id, tenant_id, opened_by, shift, opening_amount_ars) VALUES ('c1', 't1', 'u1', 'day', 1000), ('c2', 't2', 'u2', 'day', 1000)")
 
 try:
-    db.execute("INSERT INTO cash_sessions (id, tenant_id, opened_by, shift, opening_amount_ars) VALUES ('c2', 't1', 'u1', 'night', 1000)")
+    db.execute("INSERT INTO sessions (id, user_id, tenant_id, token_hash, expires_at) VALUES ('bad-session', 'u1', 't2', 'hash', '2099-01-01')")
+    raise AssertionError("Se permitió crear una sesión de un usuario en otro comercio.")
+except sqlite3.IntegrityError:
+    pass
+
+try:
+    db.execute("""
+        INSERT INTO cash_sessions (id, tenant_id, opened_by, shift, opening_amount_ars)
+        VALUES ('bad-cash', 't2', 'u1', 'night', 1000)
+    """)
+    raise AssertionError("Se permitió abrir caja con un usuario de otro comercio.")
+except sqlite3.IntegrityError:
+    pass
+
+try:
+    db.execute("""
+        INSERT INTO sales (id, tenant_id, cash_session_id, created_by, request_id, subtotal_ars,
+                           discount_ars, extra_ars, total_ars, payment_method, received_ars, change_ars)
+        VALUES ('bad-sale', 't2', 'c2', 'u1', 'cross-tenant-sale-001', 1000, 0, 0, 1000, 'cash', 1000, 0)
+    """)
+    raise AssertionError("Se permitió atribuir una venta a un usuario de otro comercio.")
+except sqlite3.IntegrityError:
+    pass
+
+try:
+    db.execute("INSERT INTO cash_sessions (id, tenant_id, opened_by, shift, opening_amount_ars) VALUES ('c3', 't1', 'u1', 'night', 1000)")
     raise AssertionError("Se permitió abrir dos cajas al mismo tiempo para el mismo comercio.")
 except sqlite3.IntegrityError:
     pass
@@ -42,4 +68,4 @@ try:
 except sqlite3.IntegrityError:
     pass
 
-print("Migraciones, idempotencia, caja única y anulación auditada: OK.")
+print("Migraciones, aislamiento multi-comercio, idempotencia, caja única y anulaciones: OK.")
