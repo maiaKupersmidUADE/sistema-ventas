@@ -139,6 +139,11 @@ async function refreshAll(){
  sales=salesData.sales||[];cashSessions=history.cashSessions||[];
  renderProducts();renderCart();renderManage();renderCash();renderHistory();
 }
+async function refreshAfterMutation(message){
+ note(message);
+ try{await refreshAll();}
+ catch{note(message+" La operación quedó guardada, pero no se pudo actualizar la pantalla. Recargá los datos.");}
+}
 function categoryOptions(selected){
  $("pCategory").innerHTML=activeCategories().map(c=>'<option value="'+esc(c.id)+'" '+(c.id===selected?"selected":"")+'>'+esc(c.name)+'</option>').join("");
 }
@@ -156,21 +161,21 @@ $("productForm").onsubmit=async e=>{
  try{
   if(editing)await api("/api/products?id="+encodeURIComponent(editing),{method:"PATCH",body:JSON.stringify(payload)});
   else await api("/api/products",{method:"POST",body:JSON.stringify(payload)});
-  pm.hide();editing=null;await refreshAll();note("Producto guardado correctamente.");
+  pm.hide();editing=null;await refreshAfterMutation("Producto guardado correctamente.");
  }catch(error){note(error.message);}
 };
 $("manageSearch").oninput=renderManage;
 $("newManageCategory").onclick=()=>{$("categoryForm").reset();categoryModal.show();};
 $("categoryForm").onsubmit=async e=>{
  e.preventDefault();
- try{await api("/api/categories",{method:"POST",body:JSON.stringify({name:$("categoryName").value.trim()})});categoryModal.hide();await refreshAll();note("Categoría creada.");}
+ try{await api("/api/categories",{method:"POST",body:JSON.stringify({name:$("categoryName").value.trim()})});categoryModal.hide();await refreshAfterMutation("Categoría creada.");}
  catch(error){note(error.message);}
 };
 $("manageSections").onclick=async e=>{
  const add=e.target.closest("[data-new-product]"),edit=e.target.closest("[data-edit]"),del=e.target.closest("[data-del]");
  if(add){productModalOpen(null,add.dataset.newProduct);return;}
  if(edit){const p=productById(edit.dataset.edit);if(p)productModalOpen(p);return;}
- if(del){const p=productById(del.dataset.del);if(!p||!confirm("¿Desactivar "+p.name+"?"))return;try{await api("/api/products?id="+encodeURIComponent(p.id),{method:"DELETE"});await refreshAll();note("Producto desactivado.");}catch(error){note(error.message);}}
+ if(del){const p=productById(del.dataset.del);if(!p||!confirm("¿Desactivar "+p.name+"?"))return;try{await api("/api/products?id="+encodeURIComponent(p.id),{method:"DELETE"});await refreshAfterMutation("Producto desactivado.");}catch(error){note(error.message);}}
 };
 $("catalogActions").onclick=e=>{if(e.target.closest("#backCategories")){cat="Todos";renderProducts();}};
 $("productGrid").onclick=e=>{
@@ -233,13 +238,13 @@ $("cashAction").onclick=async()=>{
   if(amount===null)return;const closingAmountArs=Number(amount);
   if(!Number.isSafeInteger(closingAmountArs)||closingAmountArs<0)return note("Ingresá un importe válido.");
   if(!confirm("¿Confirmás el cierre de caja?"))return;
-  try{const result=await api("/api/cash/close",{method:"POST",body:JSON.stringify({closingAmountArs})});await refreshAll();note("Caja cerrada. Diferencia: "+money(result.summary.differenceArs));}
+  try{const result=await api("/api/cash/close",{method:"POST",body:JSON.stringify({closingAmountArs})});await refreshAfterMutation("Caja cerrada. Diferencia: "+money(result.summary.differenceArs));}
   catch(error){note(error.message);}
  }else{
   const openingAmountArs=Number($("openingCash").value);
   if($("openingCash").value.trim()===""||!Number.isSafeInteger(openingAmountArs)||openingAmountArs<0)return note("Ingresá cuánto efectivo hay en caja para abrir.");
   const shift=$("shift").value==="Noche"?"night":"day";
-  try{await api("/api/cash/open",{method:"POST",body:JSON.stringify({shift,openingAmountArs})});await refreshAll();note("Caja abierta.");}
+  try{await api("/api/cash/open",{method:"POST",body:JSON.stringify({shift,openingAmountArs})});await refreshAfterMutation("Caja abierta.");}
   catch(error){note(error.message);}
  }
 };
@@ -248,7 +253,7 @@ $("withdrawAction").onclick=async()=>{
  $("withdrawError").hidden=Boolean(reason);$("withdrawReason").classList.toggle("is-invalid",!reason);
  if(!reason){$("withdrawError").hidden=false;return;}
  if(!Number.isSafeInteger(amountArs)||amountArs<=0)return note("Ingresá un importe válido.");
- try{await api("/api/cash/movements",{method:"POST",body:JSON.stringify({type:"withdrawal",amountArs,reason})});$("withdrawAmount").value="";$("withdrawReason").value="";await refreshAll();note("Retiro registrado.");}
+ try{await api("/api/cash/movements",{method:"POST",body:JSON.stringify({type:"withdrawal",amountArs,reason})});$("withdrawAmount").value="";$("withdrawReason").value="";await refreshAfterMutation("Retiro registrado.");}
  catch(error){note(error.message);}
 };
 $("withdrawReason").oninput=()=>{if($("withdrawReason").value.trim()){$("withdrawError").hidden=true;$("withdrawReason").classList.remove("is-invalid");}};
