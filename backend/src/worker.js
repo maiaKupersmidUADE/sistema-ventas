@@ -341,12 +341,17 @@ async function handleCash(request, env, user, action) {
         const session = await getOpenCash(env, user.tenant_id);
         if (!session) return json({ error: 'Necesitás una caja abierta.' }, 409);
         const id = randomId();
-        await env.DB.batch([
-            env.DB.prepare("INSERT INTO cash_movements (id, tenant_id, cash_session_id, created_by, type, amount_ars, reason) VALUES (?, ?, ?, ?, 'withdrawal', ?, ?)")
-                .bind(id, user.tenant_id, session.id, user.id, body.amountArs, reason),
-            env.DB.prepare("INSERT INTO audit_log (id, tenant_id, user_id, action, entity_type, entity_id, details_json) VALUES (?, ?, ?, 'cash.withdrawal', 'cash_movement', ?, ?)")
-                .bind(randomId(), user.tenant_id, user.id, id, JSON.stringify({ cashSessionId: session.id, amountArs: body.amountArs, reason }))
-        ]);
+        try {
+            await env.DB.batch([
+                env.DB.prepare("INSERT INTO cash_movements (id, tenant_id, cash_session_id, created_by, type, amount_ars, reason) VALUES (?, ?, ?, ?, 'withdrawal', ?, ?)")
+                    .bind(id, user.tenant_id, session.id, user.id, body.amountArs, reason),
+                env.DB.prepare("INSERT INTO audit_log (id, tenant_id, user_id, action, entity_type, entity_id, details_json) VALUES (?, ?, ?, 'cash.withdrawal', 'cash_movement', ?, ?)")
+                    .bind(randomId(), user.tenant_id, user.id, id, JSON.stringify({ cashSessionId: session.id, amountArs: body.amountArs, reason }))
+            ]);
+        } catch (error) {
+            if (String(error?.message || '').toLowerCase().includes('cash session is not open')) return json({ error: 'La caja se cerró antes de registrar el retiro.' }, 409);
+            throw error;
+        }
         return json({ movement: { id, type: 'withdrawal', amountArs: body.amountArs, reason } }, 201);
     }
     return json({ error: 'Método no permitido.' }, 405);
@@ -496,6 +501,7 @@ async function handleSales(request, env, user) {
     } catch (error) {
         const raced = await env.DB.prepare('SELECT id, total_ars AS totalArs, status, created_at AS createdAt FROM sales WHERE tenant_id = ? AND request_id = ?').bind(user.tenant_id, requestId).first();
         if (raced) return json({ sale: raced, duplicate: true });
+        if (String(error?.message || '').toLowerCase().includes('cash session is not open')) return json({ error: 'La caja se cerró antes de confirmar la venta.' }, 409);
         if (String(error?.message || '').toLowerCase().includes('check constraint')) return json({ error: 'Stock insuficiente para completar la venta.' }, 409);
         throw error;
     }
