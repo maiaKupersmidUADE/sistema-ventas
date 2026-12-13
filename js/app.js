@@ -113,15 +113,15 @@ function navigateTo(viewName, button) {
 document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>navigateTo(b.dataset.view,b));
 function requestProductPassword(message,action){pendingProductAction=action;$("productAccessMessage").textContent=message;$("productPassword").value="";$("productPasswordError").hidden=true;accessModal.show();}
 $("productAccessForm").onsubmit=e=>{e.preventDefault();if($("productPassword").value!==PRODUCT_PASSWORD){$("productPasswordError").hidden=false;$("productPassword").focus();return;}accessModal.hide();let action=pendingProductAction;pendingProductAction=null;if(action)action();};
-$("filters").onclick = e => {
-    let b = e.target.closest("[data-cat]"); if (!b) return;
-    cat = b.dataset.cat;
-    $("productGrid").onclick=e=>{
- let category=e.target.closest("[data-category]"),addNew=e.target.closest("#newCategoryProduct"),back=e.target.closest("#backCategories"),b=e.target.closest("[data-add]");
+$("productGrid").onclick=e=>{
+ let category=e.target.closest("[data-category]"),addNew=e.target.closest("#newCategoryProduct"),back=e.target.closest("#backCategories"),button=e.target.closest("[data-add]");
  if(category){cat=category.dataset.category;renderProducts();return;}
  if(back){cat="Todos";renderProducts();return;}
  if(addNew){requestProductPassword("Ingresá la contraseña para crear un producto en "+cat+".",()=>productModalOpen(null,cat));return;}
- if(!b)return;let p=products.find(x=>x.id==b.dataset.add);if(!p||p.stock<=cart.find(x=>x.id===p.id)?.qty)return;let row=cart.find(x=>x.id===p.id);if(row)row.qty++;else cart.push({...p,qty:1});renderCart();
+ if(!button)return;
+ let p=products.find(x=>x.id===Number(button.dataset.add));if(!p)return;
+ let row=cart.find(x=>x.id===p.id);if(p.stock<1||(row&&row.qty>=p.stock))return;
+ if(row)row.qty++;else cart.push({...p,qty:1});renderCart();
 };
 $("search").oninput=renderProducts;
 $("received").oninput=()=>{change();document.querySelectorAll("[data-received]").forEach(b=>b.classList.remove("selected"));};
