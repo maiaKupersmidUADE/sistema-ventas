@@ -17,5 +17,7 @@ jobs:
           node-version: 22
       - name: Validate Worker JavaScript syntax
         run: node --check backend/src/worker.js
+      - name: Validate connected frontend JavaScript syntax
+        run: node --check js/app-api.js
       - name: Validate database migrations
         run: python backend/tests/validate_migrations.py
