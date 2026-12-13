@@ -264,6 +264,24 @@ async function getOpenCash(env, tenantId) {
 
 async function handleCash(request, env, user, action) {
     if (!canOperateCash(user)) return json({ error: 'No tenés permiso para operar caja.' }, 403);
+    if (action === 'history' && request.method === 'GET') {
+        const rows = await env.DB.prepare(`
+            SELECT c.id, c.shift, c.status, c.opened_at AS openedAt, c.closed_at AS closedAt,
+                   c.opening_amount_ars AS openingAmountArs, c.closing_amount_ars AS closingAmountArs,
+                   COALESCE(SUM(CASE WHEN s.status = 'confirmed' THEN s.total_ars ELSE 0 END), 0) AS salesTotal,
+                   COUNT(CASE WHEN s.status = 'confirmed' THEN 1 END) AS salesCount,
+                   COALESCE(SUM(CASE WHEN s.status = 'voided' THEN 1 ELSE 0 END), 0) AS voidCount,
+                   COALESCE(SUM(CASE WHEN s.status = 'confirmed' AND s.payment_method = 'cash' THEN s.total_ars ELSE 0 END), 0) AS cashSales,
+                   COALESCE((SELECT SUM(amount_ars) FROM cash_movements m WHERE m.tenant_id = c.tenant_id AND m.cash_session_id = c.id AND m.type = 'withdrawal'), 0) AS withdrawals
+            FROM cash_sessions c
+            LEFT JOIN sales s ON s.tenant_id = c.tenant_id AND s.cash_session_id = c.id
+            WHERE c.tenant_id = ?
+            GROUP BY c.id
+            ORDER BY c.opened_at DESC
+            LIMIT 100
+        `).bind(user.tenant_id).all();
+        return json({ cashSessions: rows.results || [] });
+    }
     if (action === 'current' && request.method === 'GET') {
         const session = await getOpenCash(env, user.tenant_id);
         if (!session) return json({ cashSession: null });
@@ -440,9 +458,9 @@ export default {
             } else if (url.pathname === '/api/products') {
                 const user = await currentUser(request, env);
                 response = user ? await handleProducts(request, env, user) : json({ error: 'Sesión requerida.' }, 401);
-            } else if (url.pathname === '/api/cash/current' || url.pathname === '/api/cash/open' || url.pathname === '/api/cash/close' || url.pathname === '/api/cash/movements') {
+            } else if (url.pathname === '/api/cash/current' || url.pathname === '/api/cash/history' || url.pathname === '/api/cash/open' || url.pathname === '/api/cash/close' || url.pathname === '/api/cash/movements') {
                 const user = await currentUser(request, env);
-                const action = url.pathname.split('/').pop() === 'current' ? 'current' : url.pathname.split('/').pop() === 'open' ? 'open' : url.pathname.split('/').pop() === 'close' ? 'close' : 'movement';
+                const action = url.pathname.split('/').pop() === 'current' ? 'current' : url.pathname.split('/').pop() === 'history' ? 'history' : url.pathname.split('/').pop() === 'open' ? 'open' : url.pathname.split('/').pop() === 'close' ? 'close' : 'movement';
                 response = user ? await handleCash(request, env, user, action) : json({ error: 'Sesión requerida.' }, 401);
             } else if (url.pathname === '/api/sales') {
                 const user = await currentUser(request, env);
