@@ -187,9 +187,11 @@ header {
 
 .sales {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 350px;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 350px);
     gap: 20px;
-    align-items: start
+    align-items: start;
+    width: 100%;
+    min-width: 0
 }
 
 .panel {
@@ -330,6 +332,9 @@ header {
     position: sticky;
     top: 18px;
     min-height: 480px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column
 }
@@ -359,7 +364,9 @@ header {
 
 .order-items {
     flex: 1;
-    min-height: 220px
+    min-height: 220px;
+    min-width: 0;
+    overflow-wrap: anywhere
 }
 
 .empty {
@@ -638,7 +645,7 @@ header {
 
 @media(max-width:1150px) {
     .sales {
-        grid-template-columns: minmax(0, 1fr) 315px
+        grid-template-columns: minmax(0, 1fr) minmax(280px, 315px)
     }
 
     .product-grid {
