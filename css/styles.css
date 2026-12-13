@@ -943,3 +943,21 @@ header {
 
 /* Catálogo simplificado: buscador, categorías y acciones dentro de cada categoría */
 .catalog-section-title{display:flex;align-items:center;justify-content:space-between;gap:12px}.catalog-section-title>div:first-child{display:flex;align-items:baseline;gap:12px}.catalog-actions{display:flex;gap:8px;flex-wrap:wrap}.catalog-actions .btn-main{padding:9px 13px;font-size:11px}.category-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}.category-card{border:1px solid var(--line);border-radius:14px;background:#fff;padding:14px;display:flex;min-width:0}.category-open{display:flex;align-items:center;gap:12px;width:100%;padding:4px;border:0;background:transparent;text-align:left;color:var(--ink)}.category-card-copy{display:flex;flex-direction:column;gap:3px;flex:1}.category-card-copy strong{font-size:15px}.category-card-copy small{font-size:11px;color:var(--muted)}.category-arrow{font-size:19px;color:var(--g)}@media(max-width:650px){.category-grid{grid-template-columns:1fr}.catalog-section-title{align-items:flex-start;flex-direction:column}.catalog-section-title>div:first-child{flex-direction:column;gap:2px}}
+
+
+/* Modo API: acceso y cabecera de sesión */
+.login-screen{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg)}
+.login-screen[hidden]{display:none!important}
+.login-card{width:min(100%,420px);background:#fff;border:1px solid var(--line);border-radius:18px;padding:34px;box-shadow:0 16px 50px rgba(32,42,39,.07)}
+.login-mark{width:48px;height:48px;display:grid;place-items:center;background:var(--g);color:#fff;border-radius:13px;font-size:24px;font-weight:800;margin-bottom:22px}
+.login-eyebrow{font-size:10px;letter-spacing:1.5px;font-weight:800;color:var(--muted);margin:0 0 8px}
+.login-card h1{font-size:25px;font-weight:800;margin:0 0 8px}
+.login-description{font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:24px}
+.login-card label{display:block;font-size:11px;font-weight:700;margin-bottom:6px}
+.login-card>small{display:block;text-align:center;color:var(--muted);font-size:10px;margin-top:16px}
+.login-error{background:#fff0f1;border:1px solid #efb8bd;border-left:5px solid #c93645;border-radius:8px;padding:10px 12px;color:#a52834;font-size:12px;font-weight:700}
+.login-error[hidden]{display:none}
+.header-user{display:flex;align-items:center;gap:12px}
+#loginUserLabel{font-size:11px;color:var(--muted)}
+body.api-mode .app{display:none}
+@media(max-width:600px){.login-card{padding:25px 20px}.header-user{gap:6px}#loginUserLabel{display:none}}
