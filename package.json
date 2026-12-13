@@ -6,7 +6,8 @@
     "dev:api": "wrangler dev --config backend/wrangler.local.toml --port 8787",
     "dev:web": "http-server . -p 8788 -c-1",
     "db:migrate:local": "wrangler d1 migrations apply gestion-comercios --local --config backend/wrangler.local.toml",
-    "check": "node --check backend/src/worker.js && node --check js/app-api.js && python backend/tests/validate_migrations.py"
+    "check": "node --check backend/src/worker.js && node --check js/app-api.js && python backend/tests/validate_migrations.py",
+    "setup:local": "powershell -ExecutionPolicy Bypass -File scripts/setup-local.ps1"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
