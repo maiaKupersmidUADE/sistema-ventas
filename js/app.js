@@ -25,20 +25,19 @@ function extraValue() {
     return $("extra").value === "other" ? Math.max(0, Number($("extraOther").value) || 0) : Number($("extra").value);
 }
 function total() { return Math.max(0, subtotal() - discountValue() + extraValue()); }
-function renderProducts() {
-    let q=$("search").value.toLowerCase();
-    if(cat==="Todos"){
-        let categories=["Empanadas","Tartas","Platos","Guarniciones","Bebidas"],icons={Empanadas:"◉",Tartas:"◇",Platos:"♨",Guarniciones:"✣",Bebidas:"◌"};
-        let cards=categories.map(category=>{let list=products.filter(p=>p.cat===category&&p.name.toLowerCase().includes(q));return '<article class="category-card"><button class="category-open" data-category="'+category+'"><span class="symbol">'+icons[category]+'</span><span class="category-card-copy"><strong>'+category+'</strong><small>'+list.length+' productos</small></span><span class="category-arrow">→</span></button><button class="category-add" data-new-category="'+category+'">＋ Nuevo producto</button></article>';}).join("");
-        $("catalogTitle").textContent="Categorías";$("count").textContent=categories.length+" categorías";$("subfilters").hidden=true;$("productGrid").classList.add("category-grid");$("productGrid").innerHTML=cards;return;
-    }
-    let list=products.filter(p=>p.cat===cat&&(subcat==="Todos"||p.subcat===subcat)&&p.name.toLowerCase().includes(q));
-    $("catalogTitle").textContent=cat;
-    let varieties=[...new Set(products.filter(p=>cat!=="Todos"&&p.cat===cat).map(p=>p.subcat).filter(Boolean))];
-    $("subfilters").hidden=cat==="Todos"||!varieties.length;
-    $("subfilters").innerHTML=cat==="Todos"?"":'<button class="'+(subcat==="Todos"?"selected":"")+'" data-subcat="Todos">Todas</button>'+varieties.map(v=>'<button class="'+(subcat===v?"selected":"")+'" data-subcat="'+esc(v)+'">'+esc(v)+'</button>').join("");
-    $("productGrid").classList.remove("category-grid");$("count").textContent=list.length+" productos";
-    $("productGrid").innerHTML = list.map(p => `<article class="product-card"><div><div class="product-top"><span class="symbol">${{ Principales: "♨", Empanadas: "◉", Guarniciones: "✣", Bebidas: "◌" }[p.cat] || "◇"}</span><span class="category">${esc(p.cat)}</span></div><h3>${esc(p.name)}</h3><small class="stock-label">${p.stock} disponibles</small></div><div class="product-bottom"><b class="price">${money(p.price)}</b><button class="add" data-add="${p.id}" ${p.stock < 1 ? "disabled" : ""}>+</button></div></article>`).join("") || "<p>No encontramos productos.</p>";
+function renderProducts(){
+ let q=$("search").value.toLowerCase();
+ let categories=["Bebidas","Empanadas","Guarniciones","Platos","Tartas"];
+ let icons={Empanadas:"◉",Tartas:"◇",Platos:"♨",Guarniciones:"✣",Bebidas:"◌"};
+ if(cat==="Todos"){
+  let cards=categories.map(category=>{let count=products.filter(p=>p.cat===category&&p.name.toLowerCase().includes(q)).length;return '<article class="category-card"><button class="category-open" data-category="'+category+'"><span class="symbol">'+icons[category]+'</span><span class="category-card-copy"><strong>'+category+'</strong><small>'+count+' productos</small></span><span class="category-arrow">→</span></button></article>';}).join("");
+  $("catalogTitle").textContent="Categorías";$("count").textContent=categories.length+" categorías";$("catalogActions").innerHTML="";$("productGrid").classList.add("category-grid");$("productGrid").innerHTML=cards;return;
+ }
+ let list=products.filter(p=>p.cat===cat&&p.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name,"es"));
+ $("catalogTitle").textContent=cat;$("count").textContent=list.length+" productos";
+ $("catalogActions").innerHTML='<button class="btn-main" id="backCategories">← Categorías</button><button class="btn-main" id="newCategoryProduct">＋ Nuevo producto</button>';
+ $("productGrid").classList.remove("category-grid");
+ $("productGrid").innerHTML=list.map(p=>'<article class="product-card"><div><div class="product-top"><span class="symbol">'+(icons[p.cat]||"◇")+'</span><span class="category">'+esc(p.cat)+'</span></div><h3>'+esc(p.name)+'</h3><small class="stock-label">'+p.stock+' disponibles</small></div><div class="product-bottom"><b class="price">'+money(p.price)+'</b><button class="add" data-add="'+p.id+'" '+(p.stock<1?"disabled":"")+'>+</button></div></article>').join("")||"<p>No encontramos productos.</p>";
 }
 function renderCart() {
     $("orderCount").textContent = cart.reduce((s, p) => s + p.qty, 0);
@@ -117,65 +116,14 @@ $("productAccessForm").onsubmit=e=>{e.preventDefault();if($("productPassword").v
 $("filters").onclick = e => {
     let b = e.target.closest("[data-cat]"); if (!b) return;
     cat = b.dataset.cat;
-    document.querySelectorAll("[data-cat]").forEach(x=>x.classList.toggle("selected",x===b));subcat="Todos";renderProducts();
+    $("productGrid").onclick=e=>{
+ let category=e.target.closest("[data-category]"),addNew=e.target.closest("#newCategoryProduct"),back=e.target.closest("#backCategories"),b=e.target.closest("[data-add]");
+ if(category){cat=category.dataset.category;renderProducts();return;}
+ if(back){cat="Todos";renderProducts();return;}
+ if(addNew){requestProductPassword("Ingresá la contraseña para crear un producto en "+cat+".",()=>productModalOpen(null,cat));return;}
+ if(!b)return;let p=products.find(x=>x.id==b.dataset.add);if(!p||p.stock<=cart.find(x=>x.id===p.id)?.qty)return;let row=cart.find(x=>x.id===p.id);if(row)row.qty++;else cart.push({...p,qty:1});renderCart();
 };
-$("subfilters").onclick=e=>{let b=e.target.closest("[data-subcat]");if(!b)return;subcat=b.dataset.subcat;renderProducts();};
-$("search").oninput = renderProducts;
-$("productGrid").onclick=e=>{
-    let category=e.target.closest("[data-category]"),create=e.target.closest("[data-new-category]");
-    if(category){cat=category.dataset.category;subcat="Todos";document.querySelectorAll("[data-cat]").forEach(x=>x.classList.toggle("selected",x.dataset.cat===cat));renderProducts();return;}
-    if(create){requestProductPassword("Ingresá la contraseña para crear un producto en "+create.dataset.newCategory+".",()=>productModalOpen(null,create.dataset.newCategory));return;}
-    let b=e.target.closest("[data-add]");if(!b)return;
-    let p = products.find(x => x.id == b.dataset.add), item = cart.find(x => x.id === p.id);
-    if (p.stock < 1 || (item && item.qty >= p.stock)) return note("No hay stock suficiente.");
-    item ? item.qty++ : cart.push({ ...p, qty: 1 });
-    renderCart();
-};
-$("orderItems").onclick = e => {
-    let b = e.target.closest("[data-q]"); if (!b) return;
-    let p = cart.find(x => x.id == b.dataset.q), product = products.find(x => x.id === p.id);
-    if (Number(b.dataset.d) > 0 && p.qty >= product.stock) return note("No hay stock suficiente.");
-    p.qty += Number(b.dataset.d);
-    if (p.qty < 1) cart = cart.filter(x => x !== p);
-    renderCart();
-};
-$("discount").onchange = () => { $("discountOther").hidden = $("discount").value !== "other"; renderCart(); };
-$("discountOther").oninput = renderCart;
-$("extra").onchange = () => { $("extraOther").hidden = $("extra").value !== "other"; renderCart(); };
-$("extraOther").oninput = renderCart;
-function resetAdjustments() {
-    $("discount").value = "0"; $("discountOther").value = ""; $("discountOther").hidden = true;
-    $("extra").value = "0"; $("extraOther").value = ""; $("extraOther").hidden = true;
-}
-function productModalOpen(id=null,category="Empanadas"){editing=id;let p=products.find(x=>x.id===id);$("modalTitle").textContent=p?"Editar producto":"Nuevo producto";$("pName").value=p?.name||"";$("pCategory").value=p?.cat||category;$("pSubcategory").value=p?.subcat||"";$("pPrice").value=p?.price??"";$("pStock").value=p?.stock??0;pm.show();}
-$("manageSections").onclick=e=>{
- let create=e.target.closest("[data-new-product]"),edit=e.target.closest("[data-edit]"),del=e.target.closest("[data-del]");
- if(create)requestProductPassword("Ingresá la contraseña para crear un producto.",()=>productModalOpen(null,create.dataset.newProduct));
- if(edit)requestProductPassword("Ingresá la contraseña para editar este producto.",()=>productModalOpen(Number(edit.dataset.edit)));
- if(del)requestProductPassword("Ingresá la contraseña para eliminar este producto.",()=>{let p=products.find(x=>x.id==del.dataset.del);if(p&&confirm('¿Eliminar "'+p.name+'" del catálogo? Esta acción no se puede deshacer.')){products=products.filter(x=>x!==p);cart=cart.filter(x=>x.id!==p.id);all();note("Producto eliminado.");}});
-};
-$("manageSearch").oninput = renderManage;
-$("productForm").onsubmit = e => {
-    e.preventDefault();
-    let p={name:$("pName").value.trim(),cat:$("pCategory").value,subcat:$("pSubcategory").value.trim()||"General",price:Number($("pPrice").value),stock:Number($("pStock").value)};
-    if (!p.name || p.price < 0 || p.stock < 0 || !Number.isInteger(p.stock)) return note("Revisá el precio y el stock ingresados.");
-    if (editing) {
-        if (!confirm("¿Confirmás los cambios de producto, precio y stock?")) return;
-        Object.assign(products.find(x => x.id === editing), p);
-        cart = cart.filter(x => { let product = products.find(y => y.id === x.id); if (!product) return false; x.price = product.price; x.name = product.name; x.cat = product.cat; if (x.qty > product.stock) x.qty = product.stock; return x.qty > 0; });
-        note("Producto actualizado.");
-    } else { products.push({ id: nextId++, ...p }); note("Producto agregado al catálogo."); }
-    pm.hide(); all();
-};
-$("checkout").onclick = () => {
-    if (cart.some(x => x.qty > products.find(p => p.id === x.id).stock)) return note("Revisá el stock disponible antes de cobrar.");
-    $("payTotal").textContent = money(total()); $("received").value="";$("method").value="Efectivo";$("cashQuickAmounts").hidden=false;document.querySelectorAll("[data-received]").forEach(b=>b.classList.remove("selected"));
-    $("discount").value = "0"; $("discountOther").value = ""; $("discountOther").hidden = true;
-    $("extra").value = "0"; $("extraOther").value = ""; $("extraOther").hidden = true; renderCart();
-    $("payTotal").textContent = money(total());
-    $("received").disabled = false; $("change").textContent = money(0); paym.show();
-};
-function change() { let n = Number($("received").value) || 0; $("change").textContent = money(Math.max(0, n - total())); }
+$("search").oninput=renderProducts;
 $("received").oninput=()=>{change();document.querySelectorAll("[data-received]").forEach(b=>b.classList.remove("selected"));};
 $("cashQuickAmounts").onclick=e=>{let b=e.target.closest("[data-received]");if(!b||$("method").value!=="Efectivo")return;$("received").value=b.dataset.received==="exact"?total():Number(b.dataset.received);document.querySelectorAll("[data-received]").forEach(x=>x.classList.toggle("selected",x===b));change();};
 $("method").onchange=()=>{$("received").disabled=$("method").value!=="Efectivo";$("cashQuickAmounts").hidden=$("method").value!=="Efectivo";if($("received").disabled)$("received").value=total();else $("received").value="";document.querySelectorAll("[data-received]").forEach(b=>b.classList.remove("selected"));change();};
