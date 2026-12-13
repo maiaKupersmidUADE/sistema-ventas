@@ -291,7 +291,7 @@ $("cashDetailContent").onclick=async e=>{
   const reason=prompt("Motivo de anulación (obligatorio):");if(reason===null)return;
   if(reason.trim().length<3)return note("Ingresá un motivo de al menos 3 caracteres.");
   if(!confirm("¿Confirmás la anulación de esta venta?"))return;
-  try{await api("/api/sales/void",{method:"POST",body:JSON.stringify({saleId:voidButton.dataset.voidSale,reason:reason.trim()})});await refreshAll();await showSaleDetails(voidButton.dataset.voidSale);note("Venta anulada y stock restituido cuando corresponde.");}
+  try{await api("/api/sales/void",{method:"POST",body:JSON.stringify({saleId:voidButton.dataset.voidSale,reason:reason.trim()})});note("Venta anulada y stock restituido cuando corresponde.");try{await refreshAll();await showSaleDetails(voidButton.dataset.voidSale);}catch{note("La venta quedó anulada, pero no se pudo actualizar el detalle. Recargá los datos.");}}
   catch(error){note(error.message);}
  }
 };
