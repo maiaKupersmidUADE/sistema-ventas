@@ -20,10 +20,6 @@ La tabla `tenants` representa cada comercio. `memberships` relaciona usuarios co
 
 Toda tabla operativa contiene `tenant_id`. Las relaciones entre entidades del mismo comercio usan claves foráneas compuestas cuando corresponde. Cada endpoint privado debe obtener el comercio desde la sesión validada en el servidor; no debe aceptar `tenant_id` del cliente como autoridad.
 
-## Referencia funcional: Datalive
-
-Pepinos utiliza actualmente Datalive. Se toma como referencia del rubro su operación de mostrador, caja, stock, cocina y continuidad ante cortes de internet. La web pública de Datalive informa que su plataforma puede continuar vendiendo sin conexión y sincronizar al recuperar internet; esto se considera un requisito a evaluar para el producto propio, no una afirmación de compatibilidad ni de acceso a su API. Antes de migrar se debe solicitar o generar una exportación autorizada de datos y verificar sus formatos.
-
 ## Primera entrega implementada
 
 - Migración inicial con comercios, usuarios, membresías, sesiones, categorías, productos, cajas, ventas, ítems, movimientos y auditoría.
