@@ -1,0 +1,128 @@
+import { spawn } from "node:child_process";
+import assert from "node:assert/strict";
+
+const base = "http://127.0.0.1:8787";
+const origin = "http://localhost:8788";
+const setupSecret = "integration-test-secret";
+const isWindows = process.platform === "win32";
+const child = spawn(isWindows ? "npx.cmd" : "npx", [
+  "wrangler", "dev", "--config", "backend/wrangler.local.toml",
+  "--port", "8787", "--var", `SETUP_SECRET:${setupSecret}`
+], { stdio: "ignore", shell: isWindows });
+
+let cookie = "";
+async function request(path, { method = "GET", body, auth = true, setup = false } = {}) {
+  const headers = { Origin: origin };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (auth && cookie) headers.Cookie = cookie;
+  if (setup) headers["X-Setup-Secret"] = setupSecret;
+  const response = await fetch(base + path, {
+    method, headers, body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const setCookie = response.headers.get("set-cookie");
+  if (setCookie) cookie = setCookie.split(";")[0];
+  const data = await response.json().catch(() => ({}));
+  return { status: response.status, data };
+}
+
+async function waitForServer() {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    try {
+      const response = await fetch(base + "/api/health");
+      if (response.ok) return;
+    } catch {}
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+  throw new Error("La API local no inició a tiempo.");
+}
+
+try {
+  await waitForServer();
+
+  const setup = await request("/api/setup/initial", {
+    method: "POST", auth: false, setup: true,
+    body: {
+      tenantName: "Comercio integración", slug: "integracion",
+      email: "owner@example.test", fullName: "Owner Test",
+      password: "ClaveSeguraIntegracion123!"
+    }
+  });
+  assert.equal(setup.status, 201, JSON.stringify(setup.data));
+  assert.ok(cookie, "El alta inicial debe crear una cookie de sesión.");
+
+  const me = await request("/api/auth/me");
+  assert.equal(me.status, 200);
+  assert.equal(me.data.user.role, "owner");
+  assert.equal(me.data.tenant.slug, "integracion");
+
+  const category = await request("/api/categories", {
+    method: "POST", body: { name: "Empanadas" }
+  });
+  assert.equal(category.status, 201, JSON.stringify(category.data));
+  const categoryId = category.data.category.id;
+
+  const product = await request("/api/products", {
+    method: "POST",
+    body: { name: "Empanada de carne", categoryId, priceArs: 1500, stockQuantity: 10 }
+  });
+  assert.equal(product.status, 201, JSON.stringify(product.data));
+  const productId = product.data.product.id;
+
+  const opened = await request("/api/cash/open", {
+    method: "POST", body: { shift: "day", openingAmountArs: 10000 }
+  });
+  assert.equal(opened.status, 201, JSON.stringify(opened.data));
+
+  const saleBody = {
+    requestId: "sale_integration_001",
+    items: [{ productId, quantity: 2 }],
+    discountArs: 500, extraArs: 200, paymentMethod: "cash", receivedArs: 3000
+  };
+  const sale = await request("/api/sales", { method: "POST", body: saleBody });
+  assert.equal(sale.status, 201, JSON.stringify(sale.data));
+  assert.equal(sale.data.sale.totalArs, 2700);
+  assert.equal(sale.data.sale.changeArs, 300);
+
+  const retry = await request("/api/sales", { method: "POST", body: saleBody });
+  assert.equal(retry.status, 200, JSON.stringify(retry.data));
+  assert.equal(retry.data.duplicate, true);
+  assert.equal(retry.data.sale.id, sale.data.sale.id);
+
+  let catalog = await request("/api/products");
+  assert.equal(catalog.data.products.find(p => p.id === productId).stockQuantity, 8);
+
+  const detail = await request("/api/sales?id=" + encodeURIComponent(sale.data.sale.id));
+  assert.equal(detail.status, 200);
+  assert.equal(detail.data.sale.items.length, 1);
+
+  const voided = await request("/api/sales/void", {
+    method: "POST", body: { saleId: sale.data.sale.id, reason: "Prueba de anulación" }
+  });
+  assert.equal(voided.status, 200, JSON.stringify(voided.data));
+
+  catalog = await request("/api/products");
+  assert.equal(catalog.data.products.find(p => p.id === productId).stockQuantity, 10);
+
+  const history = await request("/api/cash/history");
+  assert.equal(history.status, 200);
+  assert.equal(history.data.cashSessions[0].voidCount, 1);
+
+  const closed = await request("/api/cash/close", {
+    method: "POST", body: { closingAmountArs: 10000 }
+  });
+  assert.equal(closed.status, 200, JSON.stringify(closed.data));
+
+  const saleAfterClose = await request("/api/sales", {
+    method: "POST", body: { ...saleBody, requestId: "sale_after_close_001" }
+  });
+  assert.equal(saleAfterClose.status, 409);
+
+  const logout = await request("/api/auth/logout", { method: "POST", body: {} });
+  assert.equal(logout.status, 200);
+  const afterLogout = await request("/api/auth/me");
+  assert.equal(afterLogout.status, 401);
+
+  console.log("API integration: setup, sesión, catálogo, caja, venta, idempotencia, stock, anulación, cierre y logout: OK.");
+} finally {
+  child.kill("SIGTERM");
+}
