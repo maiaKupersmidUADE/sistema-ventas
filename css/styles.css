@@ -904,3 +904,20 @@ header {
         flex-wrap: wrap;
     }
 }
+/* Acceso a productos y detalle de caja */
+.access-error,.withdraw-error{display:block;color:#a52834;background:#fff0f1;border:1px solid #efb8bd;border-left:5px solid #c93645;border-radius:8px;padding:11px 13px;font-size:12px;font-weight:700;line-height:1.45;margin:12px 0 0}
+.withdraw-error{margin:-2px 0 12px}
+.pay-adjustments{margin:0 0 18px}
+.cash-detail-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;background:#f7f9f7;border-radius:10px;padding:16px;margin-bottom:22px}
+.cash-detail-summary div{display:flex;flex-direction:column;gap:5px}
+.cash-detail-summary small{color:var(--muted);font-size:10px}
+.cash-detail-summary b{font-size:13px}
+.detail-heading{font-size:15px;font-weight:800;margin:22px 0 12px}
+.sale-detail{border:1px solid var(--line);border-radius:10px;padding:15px;margin-bottom:12px}
+.sale-detail-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.sale-lines{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 0;margin:10px 0}
+.sale-detail p,.withdrawal-list p{display:flex;justify-content:space-between;gap:15px;margin:7px 0;font-size:12px;color:var(--muted)}
+.sale-detail p b,.withdrawal-list b{color:var(--ink);text-align:right}
+.sale-detail .sale-total{border-top:1px solid var(--line);padding-top:9px;color:var(--ink)}
+.sale-detail .sale-total strong{font-size:17px;color:var(--gd)}
+@media(max-width:600px){.cash-detail-summary{grid-template-columns:1fr 1fr}.sale-detail{padding:12px}}
