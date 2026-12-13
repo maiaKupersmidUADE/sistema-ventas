@@ -8,11 +8,13 @@
     "db:migrate:local": "wrangler d1 migrations apply gestion-comercios-local --local --config backend/wrangler.local.toml",
     "check": "node --check backend/src/worker.js && node --check js/app-api.js && python backend/tests/validate_migrations.py",
     "setup:local": "powershell -ExecutionPolicy Bypass -File scripts/setup-local.ps1",
-    "test:api": "node backend/tests/smoke-api.mjs"
+    "test:api": "node backend/tests/smoke-api.mjs",
+    "test:browser": "node backend/tests/smoke-browser.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
     "http-server": "^14.1.1",
-    "wrangler": "^4.0.0"
+    "wrangler": "^4.0.0",
+    "playwright": "^1.55.0"
   }
 }
