@@ -4,7 +4,8 @@ Este repositorio contiene el frontend inicial del punto de venta de Pepinos y la
 
 ## Estado actual
 
-- `index.html`, `css/` y `js/app.js`: prototipo frontend existente. Todavía usa datos en memoria y no debe utilizarse como caja de producción.
+- `index.html`, `css/` y `js/app.js`: modo de demostración original, con datos en memoria.
+- `js/app-api.js`: modo conectado al backend mediante `?api=1`; todavía está en integración y pruebas.
 - `backend/`: primera base de API y esquema de base de datos multi-tenant.
 - `ARCHITECTURE.md`: decisiones de arquitectura, alcance y próximos pasos.
 
@@ -19,9 +20,24 @@ Este repositorio contiene el frontend inicial del punto de venta de Pepinos y la
 
 ## Backend
 
-La base incluye autenticación, categorías y productos. También se incorporó una primera API de ventas y caja: apertura/cierre, retiros, confirmación de ventas, cálculo de importes en servidor e idempotencia. Todavía requiere pruebas de integración y conexión con el frontend.
+La base incluye autenticación, categorías, productos, ventas y caja. El modo conectado integra login, catálogo, ventas, retiros, cierres, historial y anulación controlada. Todavía requiere pruebas integrales y validación visual en navegador antes de considerarse listo.
 
 Consultar [backend/API.md](backend/API.md) para los contratos de las rutas, [backend/wrangler.toml](backend/wrangler.toml) y [ARCHITECTURE.md](ARCHITECTURE.md) antes de configurar el despliegue.
+
+
+## Prueba local (Windows)
+
+La interfaz conectada ya está preparada en modo opt-in. Para levantar el entorno local necesitás Node.js 22 o superior.
+
+1. Cloná la rama `foundation/multi-tenant-backend` y abrí una terminal en la carpeta del repositorio.
+2. Instalá las dependencias: `npm install`.
+3. Copiá `backend/.dev.vars.example` como `backend/.dev.vars`. Podés cambiar el secreto local de configuración; ese archivo está excluido de Git.
+4. Aplicá las migraciones a la base local: `npm run db:migrate:local`.
+5. Iniciá el servidor de API y el servidor web: `npm run dev`.
+6. En otra terminal, ejecutá `npm run setup:local` para crear el primer comercio y su usuario administrador. La contraseña se solicita de forma segura y debe tener al menos 12 caracteres.
+7. Abrí [http://localhost:8788/?api=1](http://localhost:8788/?api=1) e iniciá sesión.
+
+La base local D1 es independiente de cualquier base remota. No se crea ni modifica una base de producción con estos comandos. El modo de demostración original sigue disponible abriendo `http://localhost:8788/` sin `?api=1`.
 
 ## Importante
 
