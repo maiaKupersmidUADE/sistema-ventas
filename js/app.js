@@ -39,6 +39,7 @@ function renderCart() {
     $("discountAmount").textContent = "− " + money(discountValue());
     $("extraAmount").textContent = money(extraValue());
     $("total").textContent = money(total());
+    $("payTotal").textContent = money(total());
     $("checkout").disabled = !cart.length || !cashOpen;
 }
 function renderManage() {
