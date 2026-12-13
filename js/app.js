@@ -25,6 +25,11 @@ function extraValue() {
     return $("extra").value === "other" ? Math.max(0, Number($("extraOther").value) || 0) : Number($("extra").value);
 }
 function total() { return Math.max(0, subtotal() - discountValue() + extraValue()); }
+function resetAdjustments(){
+ $("discount").value="0";$("discountOther").value="";$("discountOther").hidden=true;
+ $("extra").value="0";$("extraOther").value="";$("extraOther").hidden=true;
+ renderCart();
+}
 function renderProducts(){
  let q=$("search").value.toLowerCase();
  let categories=["Bebidas","Empanadas","Guarniciones","Platos","Tartas"];
@@ -164,7 +169,7 @@ $("payForm").onsubmit = e => {
     sale.lines.forEach(line => { products.find(p => p.id === line.id).stock -= line.qty; });
     sales.push(sale); currentShift.sales.push(sale);
     let shouldPrint = $("print").checked;
-    cart = []; resetAdjustments(); paym.hide(); all(); note("Venta registrada correctamente.");
+    cart = []; resetAdjustments(); paym.hide(); all(); note("¡Venta #"+String(sale.id).padStart(4,"0")+" confirmada correctamente!");
     if (shouldPrint) printSale(sale);
 };
 function printSale(s) {
