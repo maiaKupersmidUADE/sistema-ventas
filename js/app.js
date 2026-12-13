@@ -40,6 +40,7 @@ function renderCart() {
     $("extraAmount").textContent = money(extraValue());
     $("total").textContent = money(total());
     $("payTotal").textContent = money(total());
+    if (typeof change === "function") change();
     $("checkout").disabled = !cart.length || !cashOpen;
 }
 function renderManage() {
