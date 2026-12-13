@@ -30,7 +30,7 @@ try {
         password = $password
     } | ConvertTo-Json
 
-    $result = Invoke-RestMethod -Uri "http://localhost:8787/api/setup/initial" -Method Post -Headers @{ "X-Setup-Secret" = $setupSecret } -ContentType "application/json" -Body $payload
+    $result = Invoke-RestMethod -Uri "http://localhost:8787/api/setup/initial" -Method Post -Headers @{ "X-Setup-Secret" = $setupSecret; "Origin" = "http://localhost:8788" } -ContentType "application/json" -Body $payload
     Write-Host "Comercio creado correctamente. Ya podés ingresar en http://localhost:8788/?api=1" -ForegroundColor Green
     Write-Host ("Comercio: " + $result.tenant.name + " (" + $result.tenant.slug + ")")
     Write-Host ("Usuario: " + $result.user.email)
