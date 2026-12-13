@@ -88,12 +88,60 @@ try {
   const sales = await api("/api/sales?limit=10");
   assert.equal(sales.status, 200);
   assert.equal(sales.data.sales.length, 1);
-  const catalog = await api("/api/products");
+  let catalog = await api("/api/products");
   assert.equal(catalog.data.products[0].stockQuantity, 4);
+
+  await page.locator('[data-view="productos"]').click();
+  await page.locator("#newManageCategory").click();
+  await page.locator("#categoryModal.show").waitFor();
+  await page.locator("#categoryName").fill("Pastas");
+  await page.locator("#categoryForm button[type=submit]").click();
+  await page.waitForFunction(() => document.getElementById("toastText")?.textContent.includes("Categoría creada"));
+  await page.locator("#categoryModal.show").waitFor({ state: "hidden" });
+
+  await page.locator('#manageSections [data-edit]').first().click();
+  await page.locator("#productModal.show").waitFor();
+  await page.locator("#pPrice").fill("1600");
+  await page.locator("#productForm .modal-footer button.btn-main").click();
+  await page.waitForFunction(() => document.getElementById("toastText")?.textContent.includes("Producto guardado correctamente"));
+  await page.locator("#productModal.show").waitFor({ state: "hidden" });
+  catalog = await api("/api/products");
+  assert.equal(catalog.data.products.find(p => p.id === product.data.product.id).priceArs, 1600);
+
+  await page.locator('[data-view="caja"]').click();
+  await page.locator("#withdrawAmount").fill("200");
+  await page.locator("#withdrawReason").fill("Compra de insumos");
+  await page.locator("#withdrawAction").click();
+  await page.waitForFunction(() => document.getElementById("toastText")?.textContent.includes("Retiro registrado"));
+  const cashAfterWithdrawal = await api("/api/cash/current");
+  assert.equal(cashAfterWithdrawal.data.cashSession.withdrawals, 200);
+
+  page.on("dialog", async dialog => {
+    if (dialog.type() === "prompt" && dialog.message().includes("Motivo")) await dialog.accept("Prueba de anulación desde navegador");
+    else if (dialog.type() === "prompt") await dialog.accept("9800");
+    else await dialog.accept();
+  });
+  await page.locator('[data-view="historial"]').click();
+  await page.locator("#cashHistoryRows [data-cash-details]").first().click();
+  await page.locator("#cashDetailModal.show").waitFor();
+  await page.locator("#cashDetailContent [data-sale-details]").first().click();
+  await page.locator("#cashDetailContent [data-void-sale]").waitFor();
+  await page.locator("#cashDetailContent [data-void-sale]").click();
+  await page.waitForFunction(() => document.getElementById("toastText")?.textContent.includes("Venta anulada"));
+  catalog = await api("/api/products");
+  assert.equal(catalog.data.products.find(p => p.id === product.data.product.id).stockQuantity, 5);
+  await page.locator("#cashDetailModal .btn-close").click();
+  await page.locator("#cashDetailModal.show").waitFor({ state: "hidden" });
+
+  await page.locator('[data-view="caja"]').click();
+  await page.locator("#cashAction").click();
+  await page.waitForFunction(() => document.getElementById("toastText")?.textContent.includes("Caja cerrada"));
+  const currentCash = await api("/api/cash/current");
+  assert.equal(currentCash.data.cashSession, null);
 
   await page.locator("#logoutButton").click();
   await page.locator("#loginScreen:not([hidden])").waitFor();
-  console.log("Browser integration: login, catálogo, carrito, pago, confirmación, stock y logout: OK.");
+  console.log("Browser integration: login, catálogo, carrito, pago, productos, categorías, retiros, historial, anulación, cierre y logout: OK.");
 } finally {
   if (browser) await browser.close();
   for (const child of children) {
