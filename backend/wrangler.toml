@@ -1,0 +1,12 @@
+name = "gestion-comercios-api"
+main = "src/worker.js"
+compatibility_date = "2026-12-13"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gestion-comercios"
+database_id = "REEMPLAZAR_CON_EL_ID_REAL_DE_D1"
+migrations_dir = "migrations"
+
+[vars]
+APP_ORIGIN = "https://REEMPLAZAR_CON_EL_DOMINIO_DEL_FRONTEND"
