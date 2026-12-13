@@ -12,6 +12,7 @@ Convertir el prototipo de Pepinos en una plataforma web multi-comercio. Cada com
 - **Identidad:** usuarios con membresías por comercio, roles y sesiones opacas en cookies HttpOnly/Secure.
 - **Dinero:** importes enteros en pesos argentinos (`*_ars`), sin usar números de punto flotante para persistencia.
 - **Respaldo:** exportaciones periódicas de D1 a un destino independiente del proveedor. No considerar el plan gratuito como estrategia de backup.
+- **Continuidad operativa:** requisito de producto: el punto de venta debe poder seguir tomando pedidos ante cortes breves de internet, con una cola local segura y sincronización posterior. No se habilitará hasta diseñar idempotencia, resolución de conflictos y pruebas de recuperación.
 
 ## Multi-tenancy
 
@@ -19,10 +20,15 @@ La tabla `tenants` representa cada comercio. `memberships` relaciona usuarios co
 
 Toda tabla operativa contiene `tenant_id`. Las relaciones entre entidades del mismo comercio usan claves foráneas compuestas cuando corresponde. Cada endpoint privado debe obtener el comercio desde la sesión validada en el servidor; no debe aceptar `tenant_id` del cliente como autoridad.
 
+## Referencia funcional: Datalive
+
+Pepinos utiliza actualmente Datalive. Se toma como referencia del rubro su operación de mostrador, caja, stock, cocina y continuidad ante cortes de internet. La web pública de Datalive informa que su plataforma puede continuar vendiendo sin conexión y sincronizar al recuperar internet; esto se considera un requisito a evaluar para el producto propio, no una afirmación de compatibilidad ni de acceso a su API. Antes de migrar se debe solicitar o generar una exportación autorizada de datos y verificar sus formatos.
+
 ## Primera entrega implementada
 
 - Migración inicial con comercios, usuarios, membresías, sesiones, categorías, productos, cajas, ventas, ítems, movimientos y auditoría.
 - Worker con health check, configuración inicial de un primer comercio, inicio/cierre de sesión y consulta de sesión.
+- Endpoints iniciales de lectura y administración de categorías y productos, siempre acotados al comercio de la sesión.
 - Contraseñas derivadas con PBKDF2-SHA-256 y salt aleatorio. Las sesiones usan tokens aleatorios; en D1 se almacena su SHA-256, no el token de sesión.
 
 ## Antes de usar con ventas reales
@@ -30,7 +36,7 @@ Toda tabla operativa contiene `tenant_id`. Las relaciones entre entidades del mi
 Esta entrega es la base de infraestructura, no reemplaza todavía el prototipo ni está lista para operar una caja real. Faltan:
 1. Crear D1, aplicar migraciones y configurar secretos/dominio.
 2. Añadir límites de intentos de login, recuperación de contraseña y gestión de sesiones.
-3. Implementar API de productos, categorías, ventas, caja y auditoría con autorización por rol.
+3. Completar API de ventas, caja y auditoría; ampliar los permisos por operación y reforzar límites de intentos de acceso.
 4. Conectar el frontend a la API y eliminar todos los datos simulados.
 5. Añadir copias automáticas verificadas y pruebas de restauración.
 6. Probar importes, concurrencia, impresión, cierres y recuperación antes de migrar el uso diario.
