@@ -10,6 +10,23 @@
 </head>
 
 <body>
+    <section id="loginScreen" class="login-screen" hidden>
+        <form id="loginForm" class="login-card">
+            <div class="login-mark">P</div>
+            <p class="login-eyebrow">SISTEMA DE GESTIÓN</p>
+            <h1>Ingresar al comercio</h1>
+            <p class="login-description">Accedé con tu cuenta para administrar ventas, productos y caja.</p>
+            <label for="loginTenant">Identificador del comercio</label>
+            <input id="loginTenant" class="form-control mb-3" autocomplete="organization" required placeholder="Ej. pepinos">
+            <label for="loginEmail">Correo electrónico</label>
+            <input id="loginEmail" class="form-control mb-3" type="email" autocomplete="username" required>
+            <label for="loginPassword">Contraseña</label>
+            <input id="loginPassword" class="form-control mb-3" type="password" autocomplete="current-password" required>
+            <p id="loginError" class="login-error" hidden></p>
+            <button id="loginSubmit" class="btn-main w-100" type="submit">Iniciar sesión</button>
+            <small>Conexión segura al sistema.</small>
+        </form>
+    </section>
     <div class="app">
         <aside class="sidebar"><a class="brand"
                 href="#"><b>P</b><span><strong>Pepinos</strong><small>ROTISERÍA</small></span></a>
@@ -24,8 +41,7 @@
         </aside>
         <main>
             <header>
-                <div class="mobile-brand">🟩 <b>Pepinos</b></div><span id="crumb">Ventas / Nueva venta</span><span
-                    id="cashTop">● Caja abierta</span>
+                <div class="mobile-brand">🟩 <b>Pepinos</b></div><span id="crumb">Ventas / Nueva venta</span><div class="header-user"><span id="cashTop">● Caja abierta</span><span id="loginUserLabel"></span><button id="logoutButton" class="action" type="button">Salir</button></div>
             </header>
             <section class="view active" id="view-ventas">
                 <div class="heading">
@@ -206,7 +222,13 @@
         </div>
     </div>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="js/app.js"></script>
+    <script>
+        if (new URLSearchParams(location.search).get("api") === "1") {
+            document.write('<script src="js/app-api.js"><\\/script>');
+        } else {
+            document.write('<script src="js/app.js"><\\/script>');
+        }
+    </script>
 </body>
 
 </html>
