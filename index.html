@@ -64,29 +64,9 @@
                 </div>
             </section>
             <section class="view" id="view-productos">
-                <div class="heading">
-                    <div><small>CATÁLOGO</small>
-                        <h1>Productos</h1>
-                        <p>Administrá los productos y actualizá sus precios.</p>
-                    </div><button class="btn-main" id="newProduct">＋ Nuevo producto</button>
-                </div>
-                <div class="panel table-panel"><input id="manageSearch" class="form-control search-manage"
-                        placeholder="Buscar producto...">
-                    <div class="table-responsive">
-                        <table class="table">
-                            <thead>
-                                <tr>
-                                    <th>PRODUCTO</th>
-                                    <th>CATEGORÍA</th>
-                                    <th>PRECIO</th>
-                                    <th>STOCK</th>
-                                    <th class="text-end">ACCIONES</th>
-                                </tr>
-                            </thead>
-                            <tbody id="manageRows"></tbody>
-                        </table>
-                    </div>
-                </div>
+                <div class="heading"><div><small>CATÁLOGO</small><h1>Productos</h1><p>Consultá el catálogo y el stock. Para modificar un producto se solicita contraseña.</p></div></div>
+                <input id="manageSearch" class="form-control search-manage" placeholder="Buscar producto...">
+                <div id="manageSections" class="manage-sections"></div>
             </section>
             <section class="view" id="view-caja">
                 <div class="heading">
