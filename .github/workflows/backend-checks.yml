@@ -15,9 +15,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install project dependencies
+        run: npm install --no-audit --no-fund
       - name: Validate Worker JavaScript syntax
         run: node --check backend/src/worker.js
       - name: Validate connected frontend JavaScript syntax
         run: node --check js/app-api.js
-      - name: Validate database migrations
+      - name: Validate API integration test syntax
+        run: node --check backend/tests/smoke-api.mjs
+      - name: Validate database migrations and tenant guards
         run: python backend/tests/validate_migrations.py
+      - name: Apply migrations to local D1
+        run: npm run db:migrate:local
+      - name: Prepare isolated integration-test secret
+        run: printf 'SETUP_SECRET=integration-test-secret\n' > backend/.dev.vars
+      - name: Run Worker API integration smoke test
+        run: npm run test:api
