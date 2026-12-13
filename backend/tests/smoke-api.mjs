@@ -118,14 +118,26 @@ try {
   catalog = await request("/api/products");
   assert.equal(catalog.data.products.find(p => p.id === productId).stockQuantity, 10);
 
+  const confirmedSale = await request("/api/sales", {
+    method: "POST",
+    body: {
+      requestId: "sale_confirmed_002",
+      items: [{ productId, quantity: 1 }],
+      discountArs: 0, extraArs: 0, paymentMethod: "cash", receivedArs: 1500
+    }
+  });
+  assert.equal(confirmedSale.status, 201, JSON.stringify(confirmedSale.data));
+
   const history = await request("/api/cash/history");
   assert.equal(history.status, 200);
   assert.equal(history.data.cashSessions[0].voidCount, 1);
+  assert.equal(history.data.cashSessions[0].salesCount, 1);
 
   const closed = await request("/api/cash/close", {
-    method: "POST", body: { closingAmountArs: 10000 }
+    method: "POST", body: { closingAmountArs: 11500 }
   });
   assert.equal(closed.status, 200, JSON.stringify(closed.data));
+  assert.equal(closed.data.summary.expectedAmountArs, 11500);
 
   const saleAfterClose = await request("/api/sales", {
     method: "POST", body: { ...saleBody, requestId: "sale_after_close_001" }
