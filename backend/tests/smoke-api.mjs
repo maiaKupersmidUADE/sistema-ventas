@@ -7,7 +7,7 @@ const setupSecret = "integration-test-secret";
 const isWindows = process.platform === "win32";
 const child = spawn(isWindows ? "npx.cmd" : "npx", [
   "wrangler", "dev", "--config", "backend/wrangler.local.toml",
-  "--port", "8787", "--var", `SETUP_SECRET:${setupSecret}`
+  "--port", "8787"
 ], { stdio: "ignore", shell: isWindows });
 
 let cookie = "";
