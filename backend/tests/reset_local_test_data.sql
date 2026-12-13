@@ -1,0 +1,11 @@
+DELETE FROM audit_log;
+DELETE FROM sale_items;
+DELETE FROM sales;
+DELETE FROM cash_movements;
+DELETE FROM cash_sessions;
+DELETE FROM sessions;
+DELETE FROM products;
+DELETE FROM categories;
+DELETE FROM memberships;
+DELETE FROM users;
+DELETE FROM tenants;
