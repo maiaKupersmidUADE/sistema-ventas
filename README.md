@@ -21,7 +21,7 @@ Este repositorio contiene el frontend inicial del punto de venta de Pepinos y la
 
 La base incluye autenticación, categorías y productos. También se incorporó una primera API de ventas y caja: apertura/cierre, retiros, confirmación de ventas, cálculo de importes en servidor e idempotencia. Todavía requiere pruebas de integración y conexión con el frontend.
 
-Consultar [backend/wrangler.toml](backend/wrangler.toml) y [ARCHITECTURE.md](ARCHITECTURE.md) antes de configurar el despliegue.
+Consultar [backend/API.md](backend/API.md) para los contratos de las rutas, [backend/wrangler.toml](backend/wrangler.toml) y [ARCHITECTURE.md](ARCHITECTURE.md) antes de configurar el despliegue.
 
 ## Importante
 
