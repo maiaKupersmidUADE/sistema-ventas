@@ -1,19 +1,18 @@
 const $ = (id) => document.getElementById(id);
 const money = (n) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(n);
 let products = [
-    ["Pollo al spiedo", "Principales", 12500], ["Medio pollo", "Principales", 7000],
-    ["Milanesa con guarnición", "Principales", 9500], ["Empanada de carne", "Empanadas", 1800],
-    ["Empanada de jamón y queso", "Empanadas", 1800], ["Papas fritas", "Guarniciones", 3500],
-    ["Ensalada mixta", "Guarniciones", 3200], ["Coca-Cola 1.5 L", "Bebidas", 3200],
-    ["Coca-Cola 500 ml", "Bebidas", 1800], ["Agua mineral", "Bebidas", 1500],
-    ["Tarta individual", "Principales", 4200], ["Porción de tortilla", "Guarniciones", 2800]
-].map((p, i) => ({ id: i + 1, name: p[0], cat: p[1], price: p[2], stock: Math.floor(Math.random() * 26) + 5 }));
-let cart = [], sales = [], cashHistory = [], withdrawals = [], cat = "Todos", editing = null, cashOpen = true, nextId = 13, nextSaleId = 1, openingCash = 20000;
-let currentShift = { shift: "Día", opened: new Date().toLocaleString("es-AR"), openingCash, sales: [], withdrawals: [] };
+    ["Pollo al spiedo","Platos","Pollo",12500],["Medio pollo","Platos","Pollo",7000],["Milanesa con guarnición","Platos","Milanesas",9500],
+    ["Empanada de carne","Empanadas","Carne",1800],["Empanada de jamón y queso","Empanadas","Jamón y queso",1800],["Empanada de pollo","Empanadas","Pollo",1800],["Empanada de humita","Empanadas","Humita",1800],
+    ["Tarta de verdura","Tartas","Verdura",4200],["Tarta de jamón y queso","Tartas","Jamón y queso",4200],
+    ["Papas fritas","Guarniciones","Papas",3500],["Ensalada mixta","Guarniciones","Ensaladas",3200],["Porción de tortilla","Guarniciones","Tortillas",2800],
+    ["Coca-Cola 1.5 L","Bebidas","Gaseosas",3200],["Coca-Cola 500 ml","Bebidas","Gaseosas",1800],["Agua mineral","Bebidas","Agua",1500]
+].map((p,i)=>({id:i+1,name:p[0],cat:p[1],subcat:p[2],price:p[3],stock:Math.floor(Math.random()*26)+5}));
+let cart=[],sales=[],cashHistory=[],withdrawals=[],cat="Todos",subcat="Todos",editing=null,cashOpen=false,nextId=16,nextSaleId=1,openingCash=0;
+let currentShift=null;
 const pm = new bootstrap.Modal($("productModal")), paym = new bootstrap.Modal($("payModal"));
 const accessModal = new bootstrap.Modal($("productAccessModal")), cashDetailModal = new bootstrap.Modal($("cashDetailModal"));
 const PRODUCT_PASSWORD = "lucasmaia";
-let productsUnlocked = false, pendingProductNavigation = null;
+let pendingProductAction=null,selectedCashForDetails=null;
 const toast = new bootstrap.Toast($("toast"));
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function note(s) { $("toastText").textContent = s; toast.show(); }
@@ -28,7 +27,10 @@ function extraValue() {
 function total() { return Math.max(0, subtotal() - discountValue() + extraValue()); }
 function renderProducts() {
     let q = $("search").value.toLowerCase();
-    let list = products.filter(p => (cat === "Todos" || p.cat === cat) && p.name.toLowerCase().includes(q));
+    let list=products.filter(p=>(cat==="Todos"||p.cat===cat)&&(subcat==="Todos"||p.subcat===subcat)&&p.name.toLowerCase().includes(q));
+    let varieties=[...new Set(products.filter(p=>cat!=="Todos"&&p.cat===cat).map(p=>p.subcat).filter(Boolean))];
+    $("subfilters").hidden=cat==="Todos"||!varieties.length;
+    $("subfilters").innerHTML=cat==="Todos"?"":'<button class="'+(subcat==="Todos"?"selected":"")+'" data-subcat="Todos">Todas</button>'+varieties.map(v=>'<button class="'+(subcat===v?"selected":"")+'" data-subcat="'+esc(v)+'">'+esc(v)+'</button>').join("");
     $("count").textContent = list.length + " productos";
     $("productGrid").innerHTML = list.map(p => `<article class="product-card"><div><div class="product-top"><span class="symbol">${{ Principales: "♨", Empanadas: "◉", Guarniciones: "✣", Bebidas: "◌" }[p.cat] || "◇"}</span><span class="category">${esc(p.cat)}</span></div><h3>${esc(p.name)}</h3><small class="stock-label">${p.stock} disponibles</small></div><div class="product-bottom"><b class="price">${money(p.price)}</b><button class="add" data-add="${p.id}" ${p.stock < 1 ? "disabled" : ""}>+</button></div></article>`).join("") || "<p>No encontramos productos.</p>";
 }
@@ -43,9 +45,12 @@ function renderCart() {
     if (typeof change === "function") change();
     $("checkout").disabled = !cart.length || !cashOpen;
 }
-function renderManage() {
-    let q = $("manageSearch").value.toLowerCase(), list = products.filter(p => p.name.toLowerCase().includes(q));
-    $("manageRows").innerHTML = list.map(p => `<tr><td>${esc(p.name)}</td><td><span class="chip">${esc(p.cat)}</span></td><td>${money(p.price)}</td><td>${p.stock}</td><td class="text-end"><button class="action" data-edit="${p.id}">Editar</button><button class="action del" data-del="${p.id}">Eliminar</button></td></tr>`).join("") || '<tr><td colspan="5">No hay productos.</td></tr>';
+function renderManage(){
+ let q=$("manageSearch").value.toLowerCase(),cats=["Empanadas","Tartas","Platos","Guarniciones","Bebidas"];
+ $("manageSections").innerHTML=cats.map(category=>{
+  let list=products.filter(p=>p.cat===category&&p.name.toLowerCase().includes(q));if(!list.length&&q)return "";
+  return '<section class="panel table-panel manage-section"><div class="manage-section-head"><h2>'+category+'</h2><button class="btn-main" data-new-product="'+category+'">＋ Nuevo producto</button></div><div class="table-responsive"><table class="table"><thead><tr><th>PRODUCTO</th><th>VARIEDAD</th><th>PRECIO</th><th>STOCK</th><th class="text-end">ACCIONES</th></tr></thead><tbody>'+ (list.map(p=>'<tr><td>'+esc(p.name)+'</td><td><span class="chip">'+esc(p.subcat||"—")+'</span></td><td>'+money(p.price)+'</td><td>'+p.stock+'</td><td class="text-end"><button class="action" data-edit="'+p.id+'">Editar</button><button class="action del" data-del="'+p.id+'">Eliminar</button></td></tr>').join("")||'<tr><td colspan="5" class="text-secondary">Todavía no hay productos en esta categoría.</td></tr>')+'</tbody></table></div></section>';
+ }).join("")||'<div class="panel table-panel text-secondary">No se encontraron productos.</div>';
 }
 function currentSales() { return currentShift ? currentShift.sales : []; }
 function activeSales() { return currentSales().filter(s => s.status !== "Anulada"); }
@@ -58,6 +63,7 @@ function renderCash() {
     $("cashHeading").textContent = cashOpen ? "Caja abierta" : "Caja cerrada";
     $("cashDesc").textContent = cashOpen ? "La caja se encuentra abierta para registrar ventas." : "La caja está cerrada. Abrila para registrar ventas.";
     $("cashAction").textContent = cashOpen ? "Cerrar caja" : "Abrir caja";
+    $("openingControls").hidden=cashOpen; $("withdrawControls").hidden=!cashOpen;
     $("cashTop").textContent = cashOpen ? "● Caja abierta" : "● Caja cerrada";
     $("cashSales").textContent = activeSales().length;
     $("cashTotal").textContent = money(activeSales().reduce((s, x) => s + x.total, 0));
@@ -65,10 +71,8 @@ function renderCash() {
     $("withdrawTotal").textContent = money(currentShift ? currentShift.withdrawals.reduce((s, w) => s + w.amount, 0) : 0);
     const methods = ["Efectivo", "Débito", "Crédito", "Transferencia"];
     $("paymentBreakdown").innerHTML = methods.map(method => `<p>${method}<b>${money(activeSales().filter(s => s.method === method).reduce((sum, s) => sum + s.total, 0))}</b></p>`).join("");
-    $("openingCash").value = currentShift ? currentShift.openingCash : "";
-    $("openingCash").disabled = !cashOpen || activeSales().length > 0 || (currentShift && currentShift.withdrawals.length > 0);
-    $("shift").value = currentShift ? currentShift.shift : $("shift").value;
-    $("shift").disabled = !cashOpen;
+    $("openingCash").value=currentShift?currentShift.openingCash:$("openingCash").value; $("openingCash").disabled=cashOpen;
+    $("shift").value=currentShift?currentShift.shift:$("shift").value; $("shift").disabled=cashOpen;
     $("withdrawAction").disabled = !cashOpen;
     $("turnLabel").textContent = $("shift").value;
     renderCart();
@@ -83,31 +87,16 @@ function renderHistory() {
     }
     $("cashHistoryRows").innerHTML = rows.join("") || '<tr><td colspan="8" class="text-center text-secondary p-4">Todavía no hay cajas registradas.</td></tr>';
 }
-function showCashDetails(c) {
-    if (!c) return;
-    $("cashDetailTitle").textContent = `Caja ${c.shift} · ${c.closed ? "Cerrada" : "Abierta"}`;
-    let sold = c.sales || [];
-    let saleMarkup = sold.length ? sold.map(s => `
-        <article class="sale-detail">
-            <div class="sale-detail-head"><strong>Comanda #${String(s.id).padStart(4, "0")}</strong><span><span class="chip ${s.status === "Anulada" ? "chip-cancelled" : ""}">${esc(s.status)}</span> ${s.status !== "Anulada" ? `<button class="action del" data-void="${s.id}">Anular</button>` : ""}</span></div>
-            <small class="text-secondary">${esc(s.date)} · ${esc(s.method)}</small>
-            <div class="sale-lines">${s.lines.map(line => `<p><span>${esc(line.name)} × ${line.qty} <small>(${money(line.price)} c/u)</small></span><b>${money(line.price * line.qty)}</b></p>`).join("")}</div>
-            <p>Subtotal <b>${money(s.subtotal)}</b></p><p>Descuento <b>− ${money(s.discount)}</b></p><p>Adicional <b>${money(s.extra)}</b></p>
-            <p class="sale-total">Total <strong>${money(s.total)}</strong></p>
-            <p>Medio de pago <b>${esc(s.method)}</b></p>
-            <p>Importe recibido <b>${money(s.received || s.total)}</b></p>
-            <p>Vuelto <b>${money(s.change || 0)}</b></p>
-        </article>`).join("") : '<p class="text-secondary">Esta caja todavía no tiene ventas.</p>';
-    let withdrawalsList = c.withdrawals?.length ? c.withdrawals.map(w => `<p><span>${esc(w.date)} · ${esc(w.reason)}</span><b>${money(w.amount)}</b></p>`).join("") : '<p class="text-secondary">No hubo retiros de dinero.</p>';
-    $("cashDetailContent").innerHTML = `
-        <div class="cash-detail-summary">
-            <div><small>Apertura</small><b>${esc(c.opened)}</b></div><div><small>Cierre</small><b>${c.closed ? esc(c.closed) : "En curso"}</b></div>
-            <div><small>Plata inicial</small><b>${money(c.openingCash)}</b></div><div><small>Ventas</small><b>${money(c.total ?? activeSales().reduce((sum, s) => sum + s.total, 0))}</b></div>
-            <div><small>Efectivo final</small><b>${money(c.finalCash ?? cashInHand())}</b></div>
-        </div>
-        <h3 class="detail-heading">Comandas de esta caja</h3>${saleMarkup}
-        <h3 class="detail-heading">Retiros de efectivo</h3><div class="withdrawal-list">${withdrawalsList}</div>`;
-    cashDetailModal.show();
+function showCashDetails(c){
+ if(!c)return;selectedCashForDetails=c;$("cashDetailTitle").textContent='Caja '+c.shift+' · '+(c.closed?"Cerrada":"Abierta");
+ let list=c.sales||[],markup=list.length?list.map(s=>'<div class="command-row"><div><strong>Comanda #'+String(s.id).padStart(4,"0")+'</strong><small>'+esc(s.date)+'</small></div><div><b>'+money(s.total)+'</b><button class="action" data-sale-details="'+s.id+'">Ver detalle</button></div></div>').join(""):'<p class="text-secondary">Esta caja todavía no tiene ventas.</p>';
+ let ws=c.withdrawals?.length?c.withdrawals.map(w=>'<p><span>'+esc(w.date)+' · '+esc(w.reason)+'</span><b>'+money(w.amount)+'</b></p>').join(""):'<p class="text-secondary">No hubo retiros de dinero.</p>';
+ $("cashDetailContent").innerHTML='<div class="cash-detail-summary"><div><small>Apertura</small><b>'+esc(c.opened)+'</b></div><div><small>Cierre</small><b>'+(c.closed?esc(c.closed):"En curso")+'</b></div><div><small>Plata inicial</small><b>'+money(c.openingCash)+'</b></div><div><small>Ventas</small><b>'+money(c.total??0)+'</b></div><div><small>Efectivo final</small><b>'+money(c.finalCash??0)+'</b></div></div><h3 class="detail-heading">Comandas de esta caja</h3><div class="command-list">'+markup+'</div><h3 class="detail-heading">Retiros de efectivo</h3><div class="withdrawal-list">'+ws+'</div>';
+ cashDetailModal.show();
+}
+function showSaleDetails(s){
+ if(!s)return;$("cashDetailTitle").textContent='Comanda #'+String(s.id).padStart(4,"0");
+ $("cashDetailContent").innerHTML='<button class="action mb-3" data-back-cash>← Volver a la caja</button><article class="sale-detail"><div class="sale-detail-head"><strong>'+esc(s.status)+'</strong>'+(s.status!=="Anulada"?'<button class="action del" data-void="'+s.id+'">Anular comanda</button>':"")+'</div><small class="text-secondary">'+esc(s.date)+'</small><div class="sale-lines">'+s.lines.map(line=>'<p><span>'+esc(line.name)+' × '+line.qty+' <small>('+money(line.price)+' c/u)</small></span><b>'+money(line.price*line.qty)+'</b></p>').join("")+'</div><p>Subtotal <b>'+money(s.subtotal)+'</b></p><p>Descuento <b>− '+money(s.discount)+'</b></p><p>Adicional <b>'+money(s.extra)+'</b></p><p class="sale-total">Total <strong>'+money(s.total)+'</strong></p><p>Medio de pago <b>'+esc(s.method)+'</b></p><p>Importe recibido <b>'+money(s.received||s.total)+'</b></p><p>Vuelto <b>'+money(s.change||0)+'</b></p></article>';
 }
 function all() { renderProducts(); renderCart(); renderManage(); renderCash(); renderHistory(); }
 function navigateTo(viewName, button) {
@@ -141,9 +130,9 @@ $("productAccessForm").onsubmit = e => {
 $("filters").onclick = e => {
     let b = e.target.closest("[data-cat]"); if (!b) return;
     cat = b.dataset.cat;
-    document.querySelectorAll("[data-cat]").forEach(x => x.classList.toggle("selected", x === b));
-    renderProducts();
+    document.querySelectorAll("[data-cat]").forEach(x=>x.classList.toggle("selected",x===b));subcat="Todos";renderProducts();
 };
+$("subfilters").onclick=e=>{let b=e.target.closest("[data-subcat]");if(!b)return;subcat=b.dataset.subcat;renderProducts();};
 $("search").oninput = renderProducts;
 $("productGrid").onclick = e => {
     let b = e.target.closest("[data-add]"); if (!b) return;
@@ -191,7 +180,7 @@ $("manageRows").onclick = e => {
 $("manageSearch").oninput = renderManage;
 $("productForm").onsubmit = e => {
     e.preventDefault();
-    let p = { name: $("pName").value.trim(), cat: $("pCategory").value, price: Number($("pPrice").value), stock: Number($("pStock").value) };
+    let p={name:$("pName").value.trim(),cat:$("pCategory").value,subcat:$("pSubcategory").value.trim()||"General",price:Number($("pPrice").value),stock:Number($("pStock").value)};
     if (!p.name || p.price < 0 || p.stock < 0 || !Number.isInteger(p.stock)) return note("Revisá el precio y el stock ingresados.");
     if (editing) {
         if (!confirm("¿Confirmás los cambios de producto, precio y stock?")) return;
@@ -248,21 +237,13 @@ $("withdrawAction").onclick = () => {
     $("withdrawAmount").value = ""; $("withdrawReason").value = ""; $("withdrawError").hidden = true; $("withdrawReason").classList.remove("is-invalid"); renderCash(); note("Retiro registrado.");
 };
 $("cashAction").onclick = () => {
-    if (cashOpen) {
-        if (!confirm("¿Confirmás el cierre de caja?")) return;
-        let closedAt = new Date().toLocaleString("es-AR"), done = activeSales();
-        cashHistory.push({ shift: currentShift.shift, opened: currentShift.opened, closed: closedAt, sales: currentShift.sales.map(s => ({ ...s, lines: s.lines.map(line => ({ ...line })) })), salesCount: currentShift.sales.length, voidCount: currentShift.sales.filter(s => s.status === "Anulada").length, total: done.reduce((s, x) => s + x.total, 0), cashSales: done.filter(s => s.method === "Efectivo").reduce((s, x) => s + x.total, 0), finalCash: cashInHand(), openingCash: currentShift.openingCash, withdrawals: currentShift.withdrawals.map(w => ({ ...w })) });
-        cashOpen = false; currentShift = null;
-        note("Caja cerrada correctamente.");
-    } else {
-        cashOpen = true; openingCash = 20000;
-        currentShift = { shift: $("shift").value, opened: new Date().toLocaleString("es-AR"), openingCash, sales: [], withdrawals: [] };
-        note("Nueva caja abierta.");
-    }
-    all();
+    if(cashOpen){if(!confirm("¿Confirmás el cierre de caja?"))return;let closedAt=new Date().toLocaleString("es-AR"),done=activeSales();cashHistory.push({shift:currentShift.shift,opened:currentShift.opened,closed:closedAt,sales:currentShift.sales.map(s=>({...s,lines:s.lines.map(line=>({...line}))})),salesCount:currentShift.sales.length,voidCount:currentShift.sales.filter(s=>s.status==="Anulada").length,total:done.reduce((s,x)=>s+x.total,0),cashSales:done.filter(s=>s.method==="Efectivo").reduce((s,x)=>s+x.total,0),finalCash:cashInHand(),openingCash:currentShift.openingCash,withdrawals:currentShift.withdrawals.map(w=>({...w}))});cashOpen=false;currentShift=null;note("Caja cerrada correctamente.");}
+    else{let amount=Number($("openingCash").value);if($("openingCash").value.trim()===""||!Number.isFinite(amount)||amount<0)return note("Ingresá cuánto efectivo hay en caja para abrir.");cashOpen=true;openingCash=amount;currentShift={shift:$("shift").value,opened:new Date().toLocaleString("es-AR"),openingCash,sales:[],withdrawals:[]};note("Nueva caja abierta.");}all();
 };
-$("cashDetailContent").onclick = e => {
-    let b = e.target.closest("[data-void]");
+$("cashDetailContent").onclick=e=>{
+    if(e.target.closest("[data-back-cash]"))return showCashDetails(selectedCashForDetails);
+    let detail=e.target.closest("[data-sale-details]");if(detail)return showSaleDetails((selectedCashForDetails?.sales||[]).find(s=>s.id===Number(detail.dataset.saleDetails)));
+    let b=e.target.closest("[data-void]");
     if (!b) return;
     let saleId = Number(b.dataset.void);
     let sale = sales.find(s => s.id === saleId);
@@ -290,7 +271,7 @@ $("cashDetailContent").onclick = e => {
     }
     all();
     let box = historicalCash || currentShift;
-    if (box) showCashDetails(box);
+    if(box){selectedCashForDetails=box;showSaleDetails(historicalSale);}
     note("Comanda anulada y stock restituido.");
 };
 $("cashHistoryRows").onclick = e => {
@@ -301,5 +282,6 @@ $("cashHistoryRows").onclick = e => {
     } else showCashDetails(cashHistory[Number(b.dataset.cashDetails) - 1]);
 };
 $("withdrawReason").oninput = () => { if ($("withdrawReason").value.trim()) { $("withdrawError").hidden = true; $("withdrawReason").classList.remove("is-invalid"); } };
-$("shift").onchange = () => { if (currentShift && cashOpen) currentShift.shift = $("shift").value; renderCash(); };
+$("shift").onchange=renderCash;
+document.querySelectorAll("[data-opening]").forEach(b=>b.onclick=()=>{$("openingCash").value=b.dataset.opening;});
 all();
