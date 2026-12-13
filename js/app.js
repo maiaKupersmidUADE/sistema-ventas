@@ -113,11 +113,14 @@ function navigateTo(viewName, button) {
 document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>navigateTo(b.dataset.view,b));
 function requestProductPassword(message,action){pendingProductAction=action;$("productAccessMessage").textContent=message;$("productPassword").value="";$("productPasswordError").hidden=true;accessModal.show();}
 $("productAccessForm").onsubmit=e=>{e.preventDefault();if($("productPassword").value!==PRODUCT_PASSWORD){$("productPasswordError").hidden=false;$("productPassword").focus();return;}accessModal.hide();let action=pendingProductAction;pendingProductAction=null;if(action)action();};
-$("productGrid").onclick=e=>{
- let category=e.target.closest("[data-category]"),addNew=e.target.closest("#newCategoryProduct"),back=e.target.closest("#backCategories"),button=e.target.closest("[data-add]");
- if(category){cat=category.dataset.category;renderProducts();return;}
+$("catalogActions").onclick=e=>{
+ let back=e.target.closest("#backCategories"),addNew=e.target.closest("#newCategoryProduct");
  if(back){cat="Todos";renderProducts();return;}
  if(addNew){requestProductPassword("Ingresá la contraseña para crear un producto en "+cat+".",()=>productModalOpen(null,cat));return;}
+};
+$("productGrid").onclick=e=>{
+ let category=e.target.closest("[data-category]"),button=e.target.closest("[data-add]");
+ if(category){cat=category.dataset.category;renderProducts();return;}
  if(!button)return;
  let p=products.find(x=>x.id===Number(button.dataset.add));if(!p)return;
  let row=cart.find(x=>x.id===p.id);if(p.stock<1||(row&&row.qty>=p.stock))return;
