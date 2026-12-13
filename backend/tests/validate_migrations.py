@@ -10,6 +10,9 @@ for migration in sorted((root / "migrations").glob("*.sql")):
 indexes = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
 assert "idx_sales_tenant_request" in indexes
 assert "idx_cash_one_open_per_tenant" in indexes
+assert "idx_sales_tenant_cash" in indexes
+sale_columns = {row[1] for row in db.execute("PRAGMA table_info(sales)")}
+assert {"voided_by", "voided_at", "void_reason"}.issubset(sale_columns)
 
 db.execute("INSERT INTO tenants (id, name, slug) VALUES ('t1', 'Comercio de prueba', 'prueba')")
 db.execute("INSERT INTO users (id, email, full_name, password_hash, password_salt, password_iterations) VALUES ('u1', 'test@example.com', 'Usuario de prueba', 'hash', 'salt', 1000)")
@@ -39,4 +42,4 @@ try:
 except sqlite3.IntegrityError:
     pass
 
-print("Migraciones y restricciones críticas: OK.")
+print("Migraciones, idempotencia, caja única y anulación auditada: OK.")
