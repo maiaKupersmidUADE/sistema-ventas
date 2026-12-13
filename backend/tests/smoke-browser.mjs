@@ -71,7 +71,7 @@ try {
   await page.locator("#loginPassword").fill("ClaveSeguraBrowser123!");
   await page.locator("#loginSubmit").click();
 
-  await page.locator("#loginScreen[hidden]").waitFor();
+  await page.locator("#loginScreen").waitFor({ state: "hidden" });
   await page.locator("#productGrid [data-category]").first().waitFor();
   await page.locator("#productGrid [data-category]").first().click();
   await page.locator("#productGrid [data-add]").first().click();
@@ -80,9 +80,10 @@ try {
 
   await page.locator("#checkout").click();
   await page.locator("#payModal.show").waitFor();
+  await page.locator("#print").uncheck();
   await page.locator("#payForm .modal-footer button.btn-main").click();
   await page.waitForFunction(() => document.getElementById("toastText")?.textContent.includes("Venta confirmada correctamente"));
-  await page.locator("#payModal:not(.show)").waitFor();
+  await page.locator("#payModal.show").waitFor({ state: "hidden" });
 
   const sales = await api("/api/sales?limit=10");
   assert.equal(sales.status, 200);
