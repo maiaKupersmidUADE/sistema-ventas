@@ -54,6 +54,7 @@ async function logout(){
  user=null;tenant=null;cart=[];document.body.classList.remove("connected-session");loginScreen();
 }
 $("logoutButton").onclick=logout;
+function invalidatePendingSale(){pendingRequestId=null;}
 function subtotal(){return cart.reduce((sum,p)=>sum+p.price*p.qty,0);}
 function discountValue(){
  const rate=$("discount").value==="other"?Number($("discountOther").value)||0:Number($("discount").value);
@@ -167,12 +168,12 @@ $("catalogActions").onclick=e=>{if(e.target.closest("#backCategories")){cat="Tod
 $("productGrid").onclick=e=>{
  const category=e.target.closest("[data-category]"),add=e.target.closest("[data-add]");
  if(category){cat=category.dataset.category;renderProducts();return;}
- if(add){const p=productById(add.dataset.add);if(!p)return;const row=cart.find(x=>x.id===p.id);if(p.stock!==null&&p.stock<1)return;if(row){if(p.stock!==null&&row.qty>=p.stock)return;row.qty++;}else cart.push({...p,qty:1});renderCart();}
+ if(add){const p=productById(add.dataset.add);if(!p)return;invalidatePendingSale();const row=cart.find(x=>x.id===p.id);if(p.stock!==null&&p.stock<1)return;if(row){if(p.stock!==null&&row.qty>=p.stock)return;row.qty++;}else cart.push({...p,qty:1});renderCart();}
 };
 $("search").oninput=renderProducts;
 $("orderItems").onclick=e=>{
  const b=e.target.closest("[data-q]");if(!b)return;
- const p=cart.find(x=>x.id===b.dataset.q);if(!p)return;
+ const p=cart.find(x=>x.id===b.dataset.q);if(!p)return;invalidatePendingSale();
  p.qty+=Number(b.dataset.d);if(p.qty<=0)cart=cart.filter(x=>x.id!==p.id);
  else if(p.stock!==null&&p.qty>p.stock)p.qty=p.stock;
  renderCart();
@@ -186,12 +187,12 @@ $("checkout").onclick=()=>{
  if(!cart.length)return note("Agregá productos al pedido.");
  $("method").value="Efectivo";$("received").disabled=false;$("received").value=total();$("cashQuickAmounts").hidden=false;updatePay();paym.show();
 };
-$("discount").onchange=()=>{$("discountOther").hidden=$("discount").value!=="other";updatePay();renderCart();};
-$("discountOther").oninput=()=>{updatePay();renderCart();};
-$("extra").onchange=()=>{$("extraOther").hidden=$("extra").value!=="other";updatePay();renderCart();};
-$("extraOther").oninput=()=>{updatePay();renderCart();};
-$("received").oninput=updatePay;
-$("method").onchange=()=>{$("received").disabled=$("method").value!=="Efectivo";$("cashQuickAmounts").hidden=$("method").value!=="Efectivo";if($("received").disabled)$("received").value=total();updatePay();};
+$("discount").onchange=()=>{invalidatePendingSale();$("discountOther").hidden=$("discount").value!=="other";updatePay();renderCart();};
+$("discountOther").oninput=()=>{invalidatePendingSale();updatePay();renderCart();};
+$("extra").onchange=()=>{invalidatePendingSale();$("extraOther").hidden=$("extra").value!=="other";updatePay();renderCart();};
+$("extraOther").oninput=()=>{invalidatePendingSale();updatePay();renderCart();};
+$("received").oninput=()=>{invalidatePendingSale();updatePay();};
+$("method").onchange=()=>{invalidatePendingSale();$("received").disabled=$("method").value!=="Efectivo";$("cashQuickAmounts").hidden=$("method").value!=="Efectivo";if($("received").disabled)$("received").value=total();updatePay();};
 $("cashQuickAmounts").onclick=e=>{
  const b=e.target.closest("[data-received]");if(!b)return;
  $("received").value=b.dataset.received==="exact"?total():Number(b.dataset.received);updatePay();
