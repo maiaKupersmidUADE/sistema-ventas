@@ -1,0 +1,3 @@
+# Copiar este archivo como .dev.vars en la carpeta backend.
+# Solo se usa para desarrollo local. No reutilizar en producción.
+SETUP_SECRET="pepinos-local-setup-change-this"
