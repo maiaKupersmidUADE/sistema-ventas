@@ -216,7 +216,8 @@ $("payForm").onsubmit=async e=>{
  try{
   const result=await api("/api/sales",{method:"POST",body:JSON.stringify(payload)});
   const print=$("print").checked;const completed={id:result.sale.id,totalArs:result.sale.totalArs,method:$("method").value,lines:cart.map(p=>({...p})),date:new Date().toLocaleString("es-AR")};
-  cart=[];pendingRequestId=null;resetAdjustments();paym.hide();await refreshAll();note("Venta confirmada correctamente.");
+  cart=[];pendingRequestId=null;resetAdjustments();paym.hide();note("Venta confirmada correctamente.");
+  try{await refreshAll();}catch(error){note("La venta quedó confirmada, pero no se pudo actualizar la pantalla. Recargá los datos. "+error.message);}
   if(print)printSale(completed);
  }catch(error){note(error.message);}
  finally{if(submit)submit.disabled=false;}
