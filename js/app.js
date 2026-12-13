@@ -35,11 +35,11 @@ function renderProducts(){
  let icons={Empanadas:"◉",Tartas:"◇",Platos:"♨",Guarniciones:"✣",Bebidas:"◌"};
  if(cat==="Todos"){
   let cards=categories.map(category=>{let count=products.filter(p=>p.cat===category&&p.name.toLowerCase().includes(q)).length;return '<article class="category-card"><button class="category-open" data-category="'+category+'"><span class="symbol">'+icons[category]+'</span><span class="category-card-copy"><strong>'+category+'</strong><small>'+count+' productos</small></span><span class="category-arrow">→</span></button></article>';}).join("");
-  $("catalogTitle").textContent="Categorías";$("count").textContent=categories.length+" categorías";$("catalogActions").innerHTML='<button class="btn-main" id="newSalesCategory">＋ Nueva categoría</button>';$("productGrid").classList.add("category-grid");$("productGrid").innerHTML=cards;return;
+  $("catalogTitle").textContent="Categorías";$("count").textContent=categories.length+" categorías";$("catalogActions").innerHTML="";$("productGrid").classList.add("category-grid");$("productGrid").innerHTML=cards;return;
  }
  let list=products.filter(p=>p.cat===cat&&p.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name,"es"));
  $("catalogTitle").textContent=cat;$("count").textContent=list.length+" productos";
- $("catalogActions").innerHTML='<button class="btn-main" id="backCategories">← Categorías</button><button class="btn-main" id="newSalesCategory">＋ Nueva categoría</button>';
+ $("catalogActions").innerHTML='<button class="btn-main" id="backCategories">← Categorías</button>';
  $("productGrid").classList.remove("category-grid");
  $("productGrid").innerHTML=list.map(p=>'<article class="product-card"><div><div class="product-top"><span class="symbol">'+(icons[p.cat]||"◇")+'</span><span class="category">'+esc(p.cat)+'</span></div><h3>'+esc(p.name)+'</h3><small class="stock-label">'+p.stock+' disponibles</small></div><div class="product-bottom"><b class="price">'+money(p.price)+'</b><button class="add" data-add="'+p.id+'" '+(p.stock<1?"disabled":"")+'>+</button></div></article>').join("")||"<p>No encontramos productos.</p>";
 }
@@ -158,9 +158,8 @@ $("manageSections").onclick=e=>{
 function requestProductPassword(message,action){pendingProductAction=action;$("productAccessMessage").textContent=message;$("productPassword").value="";$("productPasswordError").hidden=true;accessModal.show();}
 $("productAccessForm").onsubmit=e=>{e.preventDefault();if($("productPassword").value!==PRODUCT_PASSWORD){$("productPasswordError").hidden=false;$("productPassword").focus();return;}accessModal.hide();let action=pendingProductAction;pendingProductAction=null;if(action)action();};
 $("catalogActions").onclick=e=>{
- let back=e.target.closest("#backCategories"),addCategory=e.target.closest("#newSalesCategory");
+ let back=e.target.closest("#backCategories");
  if(back){cat="Todos";renderProducts();return;}
- if(addCategory){openCategoryModal();return;}
 };
 $("productGrid").onclick=e=>{
  let category=e.target.closest("[data-category]"),button=e.target.closest("[data-add]");
