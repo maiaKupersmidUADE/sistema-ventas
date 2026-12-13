@@ -26,12 +26,18 @@ function extraValue() {
 }
 function total() { return Math.max(0, subtotal() - discountValue() + extraValue()); }
 function renderProducts() {
-    let q = $("search").value.toLowerCase();
-    let list=products.filter(p=>(cat==="Todos"||p.cat===cat)&&(subcat==="Todos"||p.subcat===subcat)&&p.name.toLowerCase().includes(q));
+    let q=$("search").value.toLowerCase();
+    if(cat==="Todos"){
+        let categories=["Empanadas","Tartas","Platos","Guarniciones","Bebidas"],icons={Empanadas:"◉",Tartas:"◇",Platos:"♨",Guarniciones:"✣",Bebidas:"◌"};
+        let cards=categories.map(category=>{let list=products.filter(p=>p.cat===category&&p.name.toLowerCase().includes(q));return '<article class="category-card"><button class="category-open" data-category="'+category+'"><span class="symbol">'+icons[category]+'</span><span class="category-card-copy"><strong>'+category+'</strong><small>'+list.length+' productos</small></span><span class="category-arrow">→</span></button><button class="category-add" data-new-category="'+category+'">＋ Nuevo producto</button></article>';}).join("");
+        $("catalogTitle").textContent="Categorías";$("count").textContent=categories.length+" categorías";$("subfilters").hidden=true;$("productGrid").classList.add("category-grid");$("productGrid").innerHTML=cards;return;
+    }
+    let list=products.filter(p=>p.cat===cat&&(subcat==="Todos"||p.subcat===subcat)&&p.name.toLowerCase().includes(q));
+    $("catalogTitle").textContent=cat;
     let varieties=[...new Set(products.filter(p=>cat!=="Todos"&&p.cat===cat).map(p=>p.subcat).filter(Boolean))];
     $("subfilters").hidden=cat==="Todos"||!varieties.length;
     $("subfilters").innerHTML=cat==="Todos"?"":'<button class="'+(subcat==="Todos"?"selected":"")+'" data-subcat="Todos">Todas</button>'+varieties.map(v=>'<button class="'+(subcat===v?"selected":"")+'" data-subcat="'+esc(v)+'">'+esc(v)+'</button>').join("");
-    $("count").textContent = list.length + " productos";
+    $("productGrid").classList.remove("category-grid");$("count").textContent=list.length+" productos";
     $("productGrid").innerHTML = list.map(p => `<article class="product-card"><div><div class="product-top"><span class="symbol">${{ Principales: "♨", Empanadas: "◉", Guarniciones: "✣", Bebidas: "◌" }[p.cat] || "◇"}</span><span class="category">${esc(p.cat)}</span></div><h3>${esc(p.name)}</h3><small class="stock-label">${p.stock} disponibles</small></div><div class="product-bottom"><b class="price">${money(p.price)}</b><button class="add" data-add="${p.id}" ${p.stock < 1 ? "disabled" : ""}>+</button></div></article>`).join("") || "<p>No encontramos productos.</p>";
 }
 function renderCart() {
@@ -115,8 +121,11 @@ $("filters").onclick = e => {
 };
 $("subfilters").onclick=e=>{let b=e.target.closest("[data-subcat]");if(!b)return;subcat=b.dataset.subcat;renderProducts();};
 $("search").oninput = renderProducts;
-$("productGrid").onclick = e => {
-    let b = e.target.closest("[data-add]"); if (!b) return;
+$("productGrid").onclick=e=>{
+    let category=e.target.closest("[data-category]"),create=e.target.closest("[data-new-category]");
+    if(category){cat=category.dataset.category;subcat="Todos";document.querySelectorAll("[data-cat]").forEach(x=>x.classList.toggle("selected",x.dataset.cat===cat));renderProducts();return;}
+    if(create){requestProductPassword("Ingresá la contraseña para crear un producto en "+create.dataset.newCategory+".",()=>productModalOpen(null,create.dataset.newCategory));return;}
+    let b=e.target.closest("[data-add]");if(!b)return;
     let p = products.find(x => x.id == b.dataset.add), item = cart.find(x => x.id === p.id);
     if (p.stock < 1 || (item && item.qty >= p.stock)) return note("No hay stock suficiente.");
     item ? item.qty++ : cart.push({ ...p, qty: 1 });
@@ -160,15 +169,16 @@ $("productForm").onsubmit = e => {
 };
 $("checkout").onclick = () => {
     if (cart.some(x => x.qty > products.find(p => p.id === x.id).stock)) return note("Revisá el stock disponible antes de cobrar.");
-    $("payTotal").textContent = money(total()); $("received").value = ""; $("method").value = "Efectivo";
+    $("payTotal").textContent = money(total()); $("received").value="";$("method").value="Efectivo";$("cashQuickAmounts").hidden=false;document.querySelectorAll("[data-received]").forEach(b=>b.classList.remove("selected"));
     $("discount").value = "0"; $("discountOther").value = ""; $("discountOther").hidden = true;
     $("extra").value = "0"; $("extraOther").value = ""; $("extraOther").hidden = true; renderCart();
     $("payTotal").textContent = money(total());
     $("received").disabled = false; $("change").textContent = money(0); paym.show();
 };
 function change() { let n = Number($("received").value) || 0; $("change").textContent = money(Math.max(0, n - total())); }
-$("received").oninput = change;
-$("method").onchange = () => { $("received").disabled = $("method").value !== "Efectivo"; if ($("received").disabled) $("received").value = total(); change(); };
+$("received").oninput=()=>{change();document.querySelectorAll("[data-received]").forEach(b=>b.classList.remove("selected"));};
+$("cashQuickAmounts").onclick=e=>{let b=e.target.closest("[data-received]");if(!b||$("method").value!=="Efectivo")return;$("received").value=b.dataset.received==="exact"?total():Number(b.dataset.received);document.querySelectorAll("[data-received]").forEach(x=>x.classList.toggle("selected",x===b));change();};
+$("method").onchange=()=>{$("received").disabled=$("method").value!=="Efectivo";$("cashQuickAmounts").hidden=$("method").value!=="Efectivo";if($("received").disabled)$("received").value=total();else $("received").value="";document.querySelectorAll("[data-received]").forEach(b=>b.classList.remove("selected"));change();};
 $("payForm").onsubmit = e => {
     e.preventDefault();
     let method = $("method").value, amount = Number($("received").value) || 0, finalTotal = total();
@@ -251,5 +261,6 @@ $("cashHistoryRows").onclick = e => {
 };
 $("withdrawReason").oninput = () => { if ($("withdrawReason").value.trim()) { $("withdrawError").hidden = true; $("withdrawReason").classList.remove("is-invalid"); } };
 $("shift").onchange=renderCash;
-document.querySelectorAll("[data-opening]").forEach(b=>b.onclick=()=>{if(b.dataset.opening==="other"){$("openingCash").hidden=false;$("openingCash").value="";$("openingCash").focus();}else{$("openingCash").hidden=true;$("openingCash").value=b.dataset.opening;}});
+document.querySelectorAll("[data-opening]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-opening]").forEach(x=>x.classList.toggle("selected",x===b));if(b.dataset.opening==="other"){$("openingCash").hidden=false;$("openingCash").value="";$("openingCash").focus();}else{$("openingCash").hidden=true;$("openingCash").value=b.dataset.opening;}});
+$("openingCash").oninput=()=>document.querySelectorAll("[data-opening]").forEach(b=>b.classList.remove("selected"));
 all();
