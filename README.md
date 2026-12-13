@@ -41,4 +41,4 @@ La base local D1 es independiente de cualquier base remota. No se crea ni modifi
 
 ## Importante
 
-**Todavía no es un sistema listo para operar ventas reales.** Falta implementar la API de negocio, conectar el frontend, reforzar controles de seguridad, preparar backups automáticos y probar recuperación y concurrencia. No se deben cargar ventas reales hasta completar esas etapas.
+**Todavía no es un sistema listo para operar ventas reales.** La API y el frontend conectado tienen una primera integración, pero faltan pruebas integrales del flujo en navegador, gestión de usuarios y permisos desde la interfaz, controles adicionales de seguridad, backups automáticos y pruebas de recuperación y concurrencia. No se deben cargar ventas reales hasta completar esas etapas.
