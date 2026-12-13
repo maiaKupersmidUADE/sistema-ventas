@@ -91,6 +91,21 @@ try {
   let catalog = await request("/api/products");
   assert.equal(catalog.data.products.find(p => p.id === productId).stockQuantity, 8);
 
+  const insufficientStock = await request("/api/sales", {
+    method: "POST",
+    body: {
+      ...saleBody, requestId: "sale_insufficient_001",
+      items: [{ productId, quantity: 100 }], discountArs: 0, extraArs: 0,
+      receivedArs: 200000
+    }
+  });
+  assert.equal(insufficientStock.status, 409);
+
+  const duplicateOpen = await request("/api/cash/open", {
+    method: "POST", body: { shift: "night", openingAmountArs: 5000 }
+  });
+  assert.equal(duplicateOpen.status, 409);
+
   const detail = await request("/api/sales?id=" + encodeURIComponent(sale.data.sale.id));
   assert.equal(detail.status, 200);
   assert.equal(detail.data.sale.items.length, 1);
@@ -122,7 +137,16 @@ try {
   const afterLogout = await request("/api/auth/me");
   assert.equal(afterLogout.status, 401);
 
-  console.log("API integration: setup, sesión, catálogo, caja, venta, idempotencia, stock, anulación, cierre y logout: OK.");
+  const login = await request("/api/auth/login", {
+    method: "POST", auth: false,
+    body: { tenantSlug: "integracion", email: "owner@example.test", password: "ClaveSeguraIntegracion123!" }
+  });
+  assert.equal(login.status, 200, JSON.stringify(login.data));
+  const afterLogin = await request("/api/auth/me");
+  assert.equal(afterLogin.status, 200);
+
+  await request("/api/auth/logout", { method: "POST", body: {} });
+  console.log("API integration: setup, login, sesión, catálogo, caja, venta, idempotencia, stock, anulación, cierre y logout: OK.");
 } finally {
   child.kill("SIGTERM");
 }
