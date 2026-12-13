@@ -32,6 +32,7 @@ function showApp(){
  $("crumb").textContent="Ventas / Nueva venta";
  $("cashTop").textContent=tenant?.name||"Comercio";
  $("loginUserLabel").textContent=user?.fullName||user?.email||"Usuario";
+ document.body.classList.add("connected-session");
 }
 async function loadSession(){
  try{
@@ -50,7 +51,7 @@ $("loginForm").onsubmit=async e=>{
 };
 async function logout(){
  try{await api("/api/auth/logout",{method:"POST",body:"{}"});}catch{}
- user=null;tenant=null;cart=[];loginScreen();
+ user=null;tenant=null;cart=[];document.body.classList.remove("connected-session");loginScreen();
 }
 $("logoutButton").onclick=logout;
 function subtotal(){return cart.reduce((sum,p)=>sum+p.price*p.qty,0);}
