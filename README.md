@@ -20,7 +20,7 @@ Este repositorio contiene el frontend inicial del punto de venta de Pepinos y la
 
 ## Backend
 
-La base incluye autenticación, categorías, productos, ventas y caja. El modo conectado integra login, catálogo, ventas, retiros, cierres, historial y anulación controlada. CI ejecuta pruebas de API contra una base D1 local: alta inicial, sesión, catálogo, caja, venta, reintento idempotente, stock, anulación y cierre. Todavía falta validar la interfaz completa en navegador antes de considerarlo listo.
+La base incluye autenticación, categorías, productos, ventas y caja. El modo conectado integra login, catálogo, ventas, retiros, cierres, historial y anulación controlada. CI ejecuta pruebas de API contra D1 local y una prueba real con Chromium: login, catálogo, carrito, pago, confirmación, actualización de stock y cierre de sesión. También verifica reintentos idempotentes, stock insuficiente, anulación, cierre de caja y aislamiento de membresías. Aún falta la revisión manual de todos los módulos y tamaños de pantalla.
 
 Consultar [backend/API.md](backend/API.md) para los contratos de las rutas, [backend/wrangler.toml](backend/wrangler.toml) y [ARCHITECTURE.md](ARCHITECTURE.md) antes de configurar el despliegue.
 
@@ -41,4 +41,4 @@ La base local D1 es independiente de cualquier base remota. No se crea ni modifi
 
 ## Importante
 
-**Todavía no es un sistema listo para operar ventas reales.** Las pruebas automáticas de API pasan, pero falta validar el flujo completo de la interfaz en navegador, completar la gestión de usuarios y permisos desde la interfaz, reforzar controles de seguridad, configurar backups automáticos y probar recuperación y concurrencia. No se deben cargar ventas reales hasta completar esas etapas.
+**Todavía no es un sistema listo para operar ventas reales.** Pasan las pruebas automáticas de API y el recorrido principal en navegador, pero falta revisar manualmente todos los módulos y tamaños de pantalla, completar la gestión de usuarios y permisos desde la interfaz, reforzar controles de seguridad, configurar backups automáticos y probar recuperación y concurrencia. No se deben cargar ventas reales hasta completar esas etapas.
