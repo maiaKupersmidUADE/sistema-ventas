@@ -23,6 +23,8 @@ jobs:
         run: node --check js/app-api.js
       - name: Validate API integration test syntax
         run: node --check backend/tests/smoke-api.mjs
+      - name: Validate connected frontend DOM references
+        run: python backend/tests/validate_frontend_ids.py
       - name: Validate database migrations and tenant guards
         run: python backend/tests/validate_migrations.py
       - name: Apply migrations to local D1
