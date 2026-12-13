@@ -1,0 +1,99 @@
+import { spawn } from "node:child_process";
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+
+const apiBase = "http://localhost:8787";
+const webBase = "http://localhost:8788";
+const origin = webBase;
+const secret = "integration-test-secret";
+const isWindows = process.platform === "win32";
+const children = [];
+let cookie = "";
+let browser;
+
+function start(command, args) {
+  const child = spawn(command, args, { stdio: "ignore", shell: isWindows });
+  children.push(child);
+  return child;
+}
+async function waitFor(url) {
+  for (let i = 0; i < 60; i++) {
+    try { const response = await fetch(url); if (response.ok) return; } catch {}
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+  throw new Error("No inició el servicio: " + url);
+}
+async function api(path, { method = "GET", body, auth = true, setup = false } = {}) {
+  const headers = { Origin: origin };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (auth && cookie) headers.Cookie = cookie;
+  if (setup) headers["X-Setup-Secret"] = secret;
+  const response = await fetch(apiBase + path, {
+    method, headers, body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const setCookie = response.headers.get("set-cookie");
+  if (setCookie) cookie = setCookie.split(";")[0];
+  const data = await response.json().catch(() => ({}));
+  return { status: response.status, data };
+}
+
+try {
+  start(isWindows ? "npx.cmd" : "npx", ["wrangler", "dev", "--config", "backend/wrangler.browser-test.toml", "--port", "8787"]);
+  start(isWindows ? "npx.cmd" : "npx", ["http-server", ".", "-p", "8788", "-c-1"]);
+  await waitFor(apiBase + "/api/health");
+  await waitFor(webBase);
+
+  const setup = await api("/api/setup/initial", {
+    method: "POST", auth: false, setup: true,
+    body: {
+      tenantName: "Pepinos Browser Test", slug: "pepinos-browser-test",
+      email: "browser@example.test", fullName: "Browser Test",
+      password: "ClaveSeguraBrowser123!"
+    }
+  });
+  assert.equal(setup.status, 201, JSON.stringify(setup.data));
+
+  const category = await api("/api/categories", { method: "POST", body: { name: "Empanadas" } });
+  assert.equal(category.status, 201, JSON.stringify(category.data));
+  const product = await api("/api/products", {
+    method: "POST",
+    body: { name: "Empanada de carne", categoryId: category.data.category.id, priceArs: 1500, stockQuantity: 5 }
+  });
+  assert.equal(product.status, 201, JSON.stringify(product.data));
+  await api("/api/cash/open", { method: "POST", body: { shift: "day", openingAmountArs: 10000 } });
+
+  browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage();
+  await page.goto(webBase + "/?api=1");
+  await page.locator("#loginScreen:not([hidden])").waitFor();
+  await page.locator("#loginTenant").fill("pepinos-browser-test");
+  await page.locator("#loginEmail").fill("browser@example.test");
+  await page.locator("#loginPassword").fill("ClaveSeguraBrowser123!");
+  await page.locator("#loginSubmit").click();
+
+  await page.locator("#loginScreen[hidden]").waitFor();
+  await page.locator("#productGrid [data-category]").first().waitFor();
+  await page.locator("#productGrid [data-category]").first().click();
+  await page.locator("#productGrid [data-add]").first().click();
+  assert.equal((await page.locator("#orderCount").textContent()).trim(), "1");
+  assert.equal((await page.locator("#total").textContent()).includes("1.500"), true);
+
+  await page.locator("#checkout").click();
+  await page.locator("#payModal.show").waitFor();
+  await page.locator("#payForm .modal-footer button.btn-main").click();
+  await page.waitForFunction(() => document.getElementById("toastText")?.textContent.includes("Venta confirmada correctamente"));
+  await page.locator("#payModal:not(.show)").waitFor();
+
+  const sales = await api("/api/sales?limit=10");
+  assert.equal(sales.status, 200);
+  assert.equal(sales.data.sales.length, 1);
+  const catalog = await api("/api/products");
+  assert.equal(catalog.data.products[0].stockQuantity, 4);
+
+  await page.locator("#logoutButton").click();
+  await page.locator("#loginScreen:not([hidden])").waitFor();
+  console.log("Browser integration: login, catálogo, carrito, pago, confirmación, stock y logout: OK.");
+} finally {
+  if (browser) await browser.close();
+  for (const child of children) child.kill("SIGTERM");
+}
