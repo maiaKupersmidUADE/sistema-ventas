@@ -282,8 +282,12 @@ async function handleCash(request, env, user, action) {
         if (existing) return json({ error: 'Ya hay una caja abierta. Cerrala antes de abrir otra.', cashSessionId: existing.id }, 409);
         const id = randomId();
         try {
-            await env.DB.prepare("INSERT INTO cash_sessions (id, tenant_id, opened_by, shift, opening_amount_ars) VALUES (?, ?, ?, ?, ?)")
-                .bind(id, user.tenant_id, user.id, body.shift, body.openingAmountArs).run();
+            await env.DB.batch([
+                env.DB.prepare("INSERT INTO cash_sessions (id, tenant_id, opened_by, shift, opening_amount_ars) VALUES (?, ?, ?, ?, ?)")
+                    .bind(id, user.tenant_id, user.id, body.shift, body.openingAmountArs),
+                env.DB.prepare("INSERT INTO audit_log (id, tenant_id, user_id, action, entity_type, entity_id, details_json) VALUES (?, ?, ?, 'cash.opened', 'cash_session', ?, ?)")
+                    .bind(randomId(), user.tenant_id, user.id, id, JSON.stringify({ shift: body.shift, openingAmountArs: body.openingAmountArs }))
+            ]);
         } catch {
             return json({ error: 'No se pudo abrir la caja. Verificá si ya existe una caja abierta.' }, 409);
         }
@@ -301,9 +305,13 @@ async function handleCash(request, env, user, action) {
                 COALESCE((SELECT SUM(amount_ars) FROM cash_movements WHERE tenant_id = ? AND cash_session_id = ? AND type = 'withdrawal'), 0) AS withdrawals
         `).bind(user.tenant_id, session.id, user.tenant_id, session.id).first();
         const expected = session.opening_amount_ars + totals.cashSales - totals.withdrawals;
-        const result = await env.DB.prepare("UPDATE cash_sessions SET closing_amount_ars = ?, closed_by = ?, status = 'closed', closed_at = datetime('now') WHERE id = ? AND tenant_id = ? AND status = 'open'")
-            .bind(body.closingAmountArs, user.id, session.id, user.tenant_id).run();
-        if (!result.meta?.changes) return json({ error: 'La caja ya fue cerrada.' }, 409);
+        const results = await env.DB.batch([
+            env.DB.prepare("UPDATE cash_sessions SET closing_amount_ars = ?, closed_by = ?, status = 'closed', closed_at = datetime('now') WHERE id = ? AND tenant_id = ? AND status = 'open'")
+                .bind(body.closingAmountArs, user.id, session.id, user.tenant_id),
+            env.DB.prepare("INSERT INTO audit_log (id, tenant_id, user_id, action, entity_type, entity_id, details_json) VALUES (?, ?, ?, 'cash.closed', 'cash_session', ?, ?)")
+                .bind(randomId(), user.tenant_id, user.id, session.id, JSON.stringify({ expectedAmountArs: expected, closingAmountArs: body.closingAmountArs, differenceArs: body.closingAmountArs - expected }))
+        ]);
+        if (!results[0]?.meta?.changes) return json({ error: 'La caja ya fue cerrada.' }, 409);
         return json({ ok: true, summary: { openingAmountArs: session.opening_amount_ars, cashSales: totals.cashSales, withdrawals: totals.withdrawals, expectedAmountArs: expected, closingAmountArs: body.closingAmountArs, differenceArs: body.closingAmountArs - expected } });
     }
     if (action === 'movement' && request.method === 'POST') {
@@ -314,8 +322,12 @@ async function handleCash(request, env, user, action) {
         const session = await getOpenCash(env, user.tenant_id);
         if (!session) return json({ error: 'Necesitás una caja abierta.' }, 409);
         const id = randomId();
-        await env.DB.prepare("INSERT INTO cash_movements (id, tenant_id, cash_session_id, created_by, type, amount_ars, reason) VALUES (?, ?, ?, ?, 'withdrawal', ?, ?)")
-            .bind(id, user.tenant_id, session.id, user.id, body.amountArs, reason).run();
+        await env.DB.batch([
+            env.DB.prepare("INSERT INTO cash_movements (id, tenant_id, cash_session_id, created_by, type, amount_ars, reason) VALUES (?, ?, ?, ?, 'withdrawal', ?, ?)")
+                .bind(id, user.tenant_id, session.id, user.id, body.amountArs, reason),
+            env.DB.prepare("INSERT INTO audit_log (id, tenant_id, user_id, action, entity_type, entity_id, details_json) VALUES (?, ?, ?, 'cash.withdrawal', 'cash_movement', ?, ?)")
+                .bind(randomId(), user.tenant_id, user.id, id, JSON.stringify({ cashSessionId: session.id, amountArs: body.amountArs, reason }))
+        ]);
         return json({ movement: { id, type: 'withdrawal', amountArs: body.amountArs, reason } }, 201);
     }
     return json({ error: 'Método no permitido.' }, 405);
