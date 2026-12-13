@@ -59,12 +59,7 @@
                         <div id="orderItems" class="order-items"></div>
                         <div class="totals">
                             <p>Subtotal <b id="subtotal">$ 0</b></p>
-                            <div class="adjustments">
-                                <label>Descuento</label>
-                                <div class="adjust-row"><select id="discount" class="form-select"><option value="0">Sin descuento</option><option value="5">5%</option><option value="10">10%</option><option value="15">15%</option><option value="20">20%</option><option value="other">Otro %</option></select><input id="discountOther" class="form-control" type="number" min="0" max="100" placeholder="%" hidden></div>
-                                <label>Adicional</label>
-                                <div class="adjust-row"><select id="extra" class="form-select"><option value="0">Sin adicional</option><option value="1000">$ 1.000</option><option value="2000">$ 2.000</option><option value="other">Otro importe</option></select><input id="extraOther" class="form-control" type="number" min="0" placeholder="$" hidden></div>
-                            </div>
+                        </div>
                             <p>Descuento <b id="discountAmount">− $ 0</b></p>
                             <p>Adicional <b id="extraAmount">$ 0</b></p>
                             <h3>Total <strong id="total">$ 0</strong></h3><button class="btn-main w-100" id="checkout"
@@ -120,7 +115,7 @@
                             <option>Día</option>
                             <option>Noche</option>
                         </select><button class="btn-main mt-3" id="cashAction">Cerrar caja</button>
-                        <hr><h3>Retiro de caja</h3><label>Importe</label><input id="withdrawAmount" class="form-control mb-2" type="number" min="1" placeholder="$ 0"><label>Motivo obligatorio</label><input id="withdrawReason" class="form-control mb-2" maxlength="120" placeholder="Motivo del retiro"><button class="btn-main" id="withdrawAction" type="button">Registrar retiro</button>
+                        <hr><h3>Retiro de caja</h3><label>Importe</label><input id="withdrawAmount" class="form-control mb-2" type="number" min="1" placeholder="$ 0"><label>Motivo obligatorio</label><input id="withdrawReason" class="form-control mb-2" maxlength="120" placeholder="Motivo del retiro"><div id="withdrawError" class="withdraw-error" hidden>El motivo del retiro es obligatorio. Completá este campo para continuar.</div><button class="btn-main" id="withdrawAction" type="button">Registrar retiro</button>
                     </div>
                     <div class="panel cash-card">
                         <h3>Control de caja</h3>
@@ -140,26 +135,14 @@
                     </div>
                 </div>
                 <div class="panel table-panel">
-                    <h2 class="mb-3">Historial de comandas</h2>
-                    <div class="history-totals">
-                        <div>Ventas registradas<strong id="historyCount">0</strong></div>
-                        <div>Importe total<strong id="historyTotal">$ 0</strong></div>
-                    </div>
+                    <h2 class="mb-2">Historial de cajas</h2>
+                    <p class="text-secondary mb-3">Cada caja reúne sus comandas, anulaciones y retiros. Entrá en los detalles para consultar cada venta.</p>
                     <div class="table-responsive">
                         <table class="table">
-                            <thead>
-                                <tr>
-                                    <th>COMANDA</th>
-                                    <th>FECHA Y HORA</th>
-                                    <th>MEDIO DE PAGO</th>
-                                    <th>PRODUCTOS</th>
-                                    <th>ESTADO</th><th class="text-end">TOTAL</th>
-                                </tr>
-                            </thead>
-                            <tbody id="historyRows"></tbody>
+                            <thead><tr><th>TURNO</th><th>APERTURA</th><th>CIERRE</th><th>COMANDAS</th><th>ANULADAS</th><th>VENTAS</th><th>EFECTIVO FINAL</th><th></th></tr></thead>
+                            <tbody id="cashHistoryRows"></tbody>
                         </table>
                     </div>
-                    <hr><h2 class="mb-3">Historial de cajas</h2><div class="table-responsive"><table class="table"><thead><tr><th>TURNO</th><th>APERTURA</th><th>CIERRE</th><th>COMANDAS</th><th>ANULADAS</th><th>VENTAS</th><th>EFECTIVO FINAL</th></tr></thead><tbody id="cashHistoryRows"></tbody></table></div>
                 </div>
             </section>
         </main>
@@ -198,7 +181,13 @@
                         <h2>Cobrar pedido</h2><button class="btn-close" data-bs-dismiss="modal" type="button"></button>
                     </div>
                     <div class="modal-body">
-                        <div class="pay-total">Total a cobrar <strong id="payTotal">$ 0</strong></div><label>Medio de
+                        <div class="pay-total">Total a cobrar <strong id="payTotal">$ 0</strong></div>
+                        <div class="adjustments pay-adjustments">
+                                <label>Descuento</label>
+                                <div class="adjust-row"><select id="discount" class="form-select"><option value="0">Sin descuento</option><option value="5">5%</option><option value="10">10%</option><option value="15">15%</option><option value="20">20%</option><option value="other">Otro %</option></select><input id="discountOther" class="form-control" type="number" min="0" max="100" placeholder="%" hidden></div>
+                                <label>Adicional</label>
+                                <div class="adjust-row"><select id="extra" class="form-select"><option value="0">Sin adicional</option><option value="1000">$ 1.000</option><option value="2000">$ 2.000</option><option value="other">Otro importe</option></select><input id="extraOther" class="form-control" type="number" min="0" placeholder="$" hidden></div>
+                        </div><label>Medio de
                             pago</label><select id="method" class="form-select mb-3">
                             <option>Efectivo</option>
                             <option>Débito</option>
@@ -214,6 +203,31 @@
                             data-bs-dismiss="modal">Volver</button><button class="btn-main">Confirmar venta</button>
                     </div>
                 </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="productAccessModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content">
+                <form id="productAccessForm">
+                    <div class="modal-header"><h2>Acceso a Productos</h2><button class="btn-close" data-bs-dismiss="modal" type="button"></button></div>
+                    <div class="modal-body">
+                        <p class="text-secondary small">Ingresá la contraseña para administrar el catálogo.</p>
+                        <label for="productPassword">Contraseña</label>
+                        <input id="productPassword" class="form-control" type="password" autocomplete="current-password" required>
+                        <p id="productPasswordError" class="access-error" hidden>La contraseña es incorrecta. Intentá nuevamente.</p>
+                    </div>
+                    <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn-main">Ingresar</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade" id="cashDetailModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header"><h2 id="cashDetailTitle">Detalle de caja</h2><button class="btn-close" data-bs-dismiss="modal" type="button"></button></div>
+                <div class="modal-body" id="cashDetailContent"></div>
             </div>
         </div>
     </div>
