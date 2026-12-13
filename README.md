@@ -1,17 +1,28 @@
-# Pepinos Rotisería — Frontend
+# Plataforma de gestión comercial
 
-Prototipo de interfaz para ventas y administración de productos.
+Este repositorio contiene el frontend inicial del punto de venta de Pepinos y la nueva base técnica para convertirlo en una plataforma multi-comercio.
 
-## Cómo abrirlo
-Descargá el proyecto y abrí `index.html` en Chrome, Edge o Firefox. No requiere instalación. Bootstrap 5.3 se carga desde CDN, por lo que se necesita conexión a internet para esa hoja de estilos.
+## Estado actual
 
-## Incluye
-- Catálogo de productos con búsqueda y categorías.
-- Pedido con cantidades, subtotal y total.
-- Cobro con medios de pago, cálculo de vuelto e impresión de comanda.
-- Alta, edición de productos y modificación de precios.
-- Apertura/cierre de caja y selección de turno día/noche.
-- Historial de ventas de la sesión.
+- `index.html`, `css/` y `js/app.js`: prototipo frontend existente. Todavía usa datos en memoria y no debe utilizarse como caja de producción.
+- `backend/`: primera base de API y esquema de base de datos multi-tenant.
+- `ARCHITECTURE.md`: decisiones de arquitectura, alcance y próximos pasos.
 
-## Alcance
-Es solamente frontend. Los datos se guardan en memoria mientras la página está abierta y se reinician al recargar. No incluye backend, base de datos ni integración con el sistema de caja existente.
+## Arquitectura objetivo
+
+- Frontend estático publicado en Cloudflare Pages.
+- API en Cloudflare Workers.
+- Base de datos Cloudflare D1.
+- Comercios aislados mediante `tenant_id` y membresías.
+- Sesiones seguras y permisos validados en el servidor.
+- Exportaciones periódicas para respaldos independientes.
+
+## Backend
+
+La primera entrega incluye el esquema de comercios, usuarios, roles, sesiones, productos, categorías, ventas, cajas, movimientos y auditoría. El Worker incluye health check, configuración inicial protegida, login, consulta de sesión y logout.
+
+Consultar [backend/wrangler.toml](backend/wrangler.toml) y [ARCHITECTURE.md](ARCHITECTURE.md) antes de configurar el despliegue.
+
+## Importante
+
+**Todavía no es un sistema listo para operar ventas reales.** Falta implementar la API de negocio, conectar el frontend, reforzar controles de seguridad, preparar backups automáticos y probar recuperación y concurrencia. No se deben cargar ventas reales hasta completar esas etapas.
