@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Pepinos Rotisería | Gestión</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="css/styles.css" rel="stylesheet">
+</head>
+
+<body>
+    <div class="app">
+        <aside class="sidebar"><a class="brand"
+                href="#"><b>P</b><span><strong>Pepinos</strong><small>ROTISERÍA</small></span></a>
+            <p class="caption">MENÚ PRINCIPAL</p>
+            <nav>
+                <button class="nav-link active" data-view="ventas">▦　Ventas</button><button class="nav-link"
+                    data-view="productos">▤　Productos</button>
+                <button class="nav-link" data-view="caja">▣　Caja</button><button class="nav-link"
+                    data-view="historial">◷　Historial</button>
+            </nav>
+            <div class="side-foot">●　Panel de gestión<small>　　Vista de demostración</small></div>
+        </aside>
+        <main>
+            <header>
+                <div class="mobile-brand">🟩 <b>Pepinos</b></div><span id="crumb">Ventas / Nueva venta</span><span
+                    id="cashTop">● Caja abierta</span>
+            </header>
+            <section class="view active" id="view-ventas">
+                <div class="heading">
+                    <div><small>PUNTO DE VENTA</small>
+                        <h1>Nueva venta</h1>
+                        <p>Seleccioná los productos para agregarlos al pedido.</p>
+                    </div><span class="turn">Turno <b id="turnLabel">Día</b></span>
+                </div>
+                <div class="sales">
+                    <div class="panel catalog">
+                        <div class="toolbar"><input id="search" class="form-control"
+                                placeholder="⌕  Buscar producto...">
+                            <div id="filters" class="filters"><button class="selected"
+                                    data-cat="Todos">Todos</button><button
+                                    data-cat="Principales">Principales</button><button
+                                    data-cat="Empanadas">Empanadas</button><button
+                                    data-cat="Guarniciones">Guarniciones</button><button
+                                    data-cat="Bebidas">Bebidas</button></div>
+                        </div>
+                        <div class="section-title">
+                            <h2>Productos</h2><span id="count"></span>
+                        </div>
+                        <div id="productGrid" class="product-grid"></div>
+                    </div>
+                    <aside class="panel order">
+                        <div class="order-head">
+                            <div><small>PEDIDO ACTUAL</small>
+                                <h2>Detalle de venta</h2>
+                            </div><span id="orderCount">0</span>
+                        </div>
+                        <div id="orderItems" class="order-items"></div>
+                        <div class="totals">
+                            <p>Subtotal <b id="subtotal">$ 0</b></p>
+                            <h3>Total <strong id="total">$ 0</strong></h3><button class="btn-main w-100" id="checkout"
+                                disabled>Continuar al pago　→</button><small>Revisá las cantidades antes de
+                                finalizar.</small>
+                        </div>
+                    </aside>
+                </div>
+            </section>
+            <section class="view" id="view-productos">
+                <div class="heading">
+                    <div><small>CATÁLOGO</small>
+                        <h1>Productos</h1>
+                        <p>Administrá los productos y actualizá sus precios.</p>
+                    </div><button class="btn-main" id="newProduct">＋ Nuevo producto</button>
+                </div>
+                <div class="panel table-panel"><input id="manageSearch" class="form-control search-manage"
+                        placeholder="Buscar producto...">
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>PRODUCTO</th>
+                                    <th>CATEGORÍA</th>
+                                    <th>PRECIO</th>
+                                    <th class="text-end">ACCIONES</th>
+                                </tr>
+                            </thead>
+                            <tbody id="manageRows"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+            <section class="view" id="view-caja">
+                <div class="heading">
+                    <div><small>MOVIMIENTOS</small>
+                        <h1>Caja</h1>
+                        <p>Consultá el estado de la caja y el resumen del turno.</p>
+                    </div>
+                </div>
+                <div class="cash-grid">
+                    <div class="panel cash-card"><small>ESTADO ACTUAL</small>
+                        <h2 id="cashHeading">Caja abierta</h2>
+                        <p id="cashDesc">La caja se encuentra abierta para registrar ventas.</p>
+                        <div class="stats">
+                            <div>Ventas del turno<strong id="cashSales">0</strong></div>
+                            <div>Total vendido<strong id="cashTotal">$ 0</strong></div>
+                        </div><label>Turno</label><select class="form-select" id="shift">
+                            <option>Día</option>
+                            <option>Noche</option>
+                        </select><button class="btn-main mt-3" id="cashAction">Cerrar caja</button>
+                    </div>
+                    <div class="panel cash-card">
+                        <h3>Control de caja</h3>
+                        <p>El cierre finaliza el turno actual en esta demostración. Podés volver a abrirla para
+                            continuar probando.</p>
+                        <hr>
+                        <p>Medios de pago<br><b>Efectivo · Débito · Crédito · Transferencia</b></p>
+                        <p>Almacenamiento<br><b>Solo durante esta sesión</b></p>
+                    </div>
+                </div>
+            </section>
+            <section class="view" id="view-historial">
+                <div class="heading">
+                    <div><small>REGISTRO</small>
+                        <h1>Historial de ventas</h1>
+                        <p>Revisá las ventas realizadas durante esta sesión.</p>
+                    </div>
+                </div>
+                <div class="panel table-panel">
+                    <div class="history-totals">
+                        <div>Ventas registradas<strong id="historyCount">0</strong></div>
+                        <div>Importe total<strong id="historyTotal">$ 0</strong></div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>VENTA</th>
+                                    <th>FECHA Y HORA</th>
+                                    <th>MEDIO DE PAGO</th>
+                                    <th>PRODUCTOS</th>
+                                    <th class="text-end">TOTAL</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyRows"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+    <div class="modal fade" id="productModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form id="productForm">
+                    <div class="modal-header">
+                        <h2 id="modalTitle">Nuevo producto</h2><button class="btn-close" data-bs-dismiss="modal"
+                            type="button"></button>
+                    </div>
+                    <div class="modal-body"><label>Nombre</label><input id="pName" class="form-control mb-3" required
+                            maxlength="60"><label>Categoría</label><select id="pCategory" class="form-select mb-3">
+                            <option>Principales</option>
+                            <option>Empanadas</option>
+                            <option>Guarniciones</option>
+                            <option>Bebidas</option>
+                            <option>Otros</option>
+                        </select><label>Precio</label>
+                        <div class="input-group"><span class="input-group-text">$</span><input id="pPrice"
+                                class="form-control" type="number" min="0" required></div>
+                    </div>
+                    <div class="modal-footer"><button type="button" class="btn btn-light"
+                            data-bs-dismiss="modal">Cancelar</button><button class="btn-main">Guardar producto</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade" id="payModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form id="payForm">
+                    <div class="modal-header">
+                        <h2>Cobrar pedido</h2><button class="btn-close" data-bs-dismiss="modal" type="button"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="pay-total">Total a cobrar <strong id="payTotal">$ 0</strong></div><label>Medio de
+                            pago</label><select id="method" class="form-select mb-3">
+                            <option>Efectivo</option>
+                            <option>Débito</option>
+                            <option>Crédito</option>
+                            <option>Transferencia</option>
+                        </select><label>Importe recibido</label><input id="received" class="form-control" type="number"
+                            min="0" placeholder="0">
+                        <p class="change">Vuelto <b id="change">$ 0</b></p>
+                        <div class="form-check"><input id="print" class="form-check-input" type="checkbox"
+                                checked><label class="form-check-label">Imprimir comanda al finalizar</label></div>
+                    </div>
+                    <div class="modal-footer"><button type="button" class="btn btn-light"
+                            data-bs-dismiss="modal">Volver</button><button class="btn-main">Confirmar venta</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="toast-container position-fixed bottom-0 end-0 p-3">
+        <div id="toast" class="toast text-bg-dark">
+            <div class="toast-body" id="toastText"></div>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/app.js"></script>
+</body>
+
+</html>
