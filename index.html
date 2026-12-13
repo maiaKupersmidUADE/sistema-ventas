@@ -39,7 +39,7 @@
                 <button class="nav-link" data-view="caja">▣　Caja</button><button class="nav-link"
                     data-view="historial">◷　Historial</button>
             </nav>
-            <div class="side-foot">●　Panel de gestión<small>　　Vista de demostración</small></div>
+            <div class="side-foot">●　Panel de gestión<small id="appModeLabel">　　Vista de demostración</small></div>
         </aside>
         <main>
             <header>
@@ -102,11 +102,10 @@
                     </div>
                     <div class="panel cash-card">
                         <h3>Control de caja</h3>
-                        <p>El cierre finaliza el turno actual en esta demostración. Podés volver a abrirla para
-                            continuar probando.</p>
+                        <p id="cashControlDescription">El cierre finaliza el turno actual en esta demostración. Podés volver a abrirla para continuar probando.</p>
                         <hr>
                         <p>Medios de pago<br><b>Efectivo · Débito · Crédito · Transferencia</b></p>
-                        <p>Almacenamiento<br><b>Solo durante esta sesión</b></p><p>Retiros registrados<br><b id="withdrawTotal">$ 0</b></p><hr><h3>Ventas por medio de pago</h3><div id="paymentBreakdown" class="payment-breakdown"></div>
+                        <p>Almacenamiento<br><b id="storageLabel">Solo durante esta sesión</b></p><p>Retiros registrados<br><b id="withdrawTotal">$ 0</b></p><hr><h3>Ventas por medio de pago</h3><div id="paymentBreakdown" class="payment-breakdown"></div>
                     </div>
                 </div>
             </section>
