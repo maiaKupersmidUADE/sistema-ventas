@@ -5,10 +5,10 @@ const base = "http://127.0.0.1:8787";
 const origin = "http://localhost:8788";
 const setupSecret = "integration-test-secret";
 const isWindows = process.platform === "win32";
-const child = spawn(isWindows ? "npx.cmd" : "npx", [
-  "wrangler", "dev", "--config", "backend/wrangler.local.toml",
-  "--port", "8787"
-], { stdio: "ignore", shell: isWindows });
+const child = spawn(process.execPath, [
+  "node_modules/wrangler/bin/wrangler.js", "dev",
+  "--config", "backend/wrangler.local.toml", "--port", "8787"
+], { stdio: "ignore", detached: !isWindows });
 
 let cookie = "";
 async function request(path, { method = "GET", body, auth = true, setup = false } = {}) {
@@ -160,5 +160,7 @@ try {
   await request("/api/auth/logout", { method: "POST", body: {} });
   console.log("API integration: setup, login, sesión, catálogo, caja, venta, idempotencia, stock, anulación, cierre y logout: OK.");
 } finally {
-  child.kill("SIGTERM");
+  if (child.pid && !isWindows) {
+    try { process.kill(-child.pid, "SIGTERM"); } catch { child.kill("SIGTERM"); }
+  } else child.kill("SIGTERM");
 }
