@@ -241,12 +241,43 @@ $("withdrawAction").onclick=async()=>{
  catch(error){note(error.message);}
 };
 $("withdrawReason").oninput=()=>{if($("withdrawReason").value.trim()){$("withdrawError").hidden=true;$("withdrawReason").classList.remove("is-invalid");}};
-$("cashHistoryRows").onclick=e=>{
+async function showSaleDetails(saleId){
+ const data=await api("/api/sales?id="+encodeURIComponent(saleId));
+ const sale=data.sale;
+ const lines=sale.items.map(item=>'<p><span>'+esc(item.name)+' × '+item.quantity+' <small>('+money(item.unitPriceArs)+' c/u)</small></span><b>'+money(item.lineTotalArs)+'</b></p>').join("");
+ const methods={cash:"Efectivo",debit:"Débito",credit:"Crédito",transfer:"Transferencia"};
+ const canVoid=["owner","admin","manager"].includes(user?.role);
+ $("cashDetailTitle").textContent="Comanda · "+sale.id.slice(0,8);
+ $("cashDetailContent").innerHTML='<article class="sale-detail"><div class="sale-detail-head"><strong>'+(sale.status==="confirmed"?"Confirmada":"Anulada")+'</strong>'+(sale.status==="confirmed"&&canVoid?'<button class="action del" data-void-sale="'+esc(sale.id)+'">Anular comanda</button>':"")+'</div><small class="text-secondary">'+esc(sale.createdAt)+'</small><div class="sale-lines">'+lines+'</div><p>Subtotal <b>'+money(sale.subtotalArs)+'</b></p><p>Descuento <b>− '+money(sale.discountArs)+'</b></p><p>Adicional <b>'+money(sale.extraArs)+'</b></p><p class="sale-total">Total <strong>'+money(sale.totalArs)+'</strong></p><p>Medio de pago <b>'+methods[sale.paymentMethod]+'</b></p><p>Importe recibido <b>'+money(sale.receivedArs)+'</b></p><p>Vuelto <b>'+money(sale.changeArs)+'</b></p>'+(sale.status==="voided"?'<p>Motivo de anulación <b>'+esc(sale.voidReason||"—")+'</b></p>':"")+'</article><button class="action" data-back-to-cash>← Volver al detalle de caja</button>';
+}
+let selectedCashId=null;
+$("cashHistoryRows").onclick=async e=>{
  const b=e.target.closest("[data-cash-details]");if(!b)return;
  const c=cashSessions.find(x=>x.id===b.dataset.cashDetails);if(!c)return;
- $("cashDetailTitle").textContent="Caja "+(c.shift==="night"?"Noche":"Día");
- $("cashDetailContent").innerHTML='<div class="cash-detail-summary"><div><small>Apertura</small><b>'+esc(c.openedAt)+'</b></div><div><small>Cierre</small><b>'+esc(c.closedAt||"En curso")+'</b></div><div><small>Plata inicial</small><b>'+money(c.openingAmountArs)+'</b></div><div><small>Ventas</small><b>'+money(c.salesTotal)+'</b></div><div><small>Efectivo esperado/cierre</small><b>'+money(c.closingAmountArs??(c.openingAmountArs+c.cashSales-c.withdrawals))+'</b></div></div><p>Comandas: '+c.salesCount+'</p><p>Anuladas: '+c.voidCount+'</p><p>Retiros: '+money(c.withdrawals)+'</p>';
- cashDetailModal.show();
+ selectedCashId=c.id;
+ try{
+  const data=await api("/api/sales?cashSessionId="+encodeURIComponent(c.id));
+  const saleRows=(data.sales||[]).map(s=>'<div class="command-row"><div><strong>Comanda '+esc(s.id.slice(0,8))+'</strong><small>'+esc(s.createdAt)+' · '+(s.status==="confirmed"?"Confirmada":"Anulada")+'</small></div><div><b>'+money(s.totalArs)+'</b><button class="action" data-sale-details="'+esc(s.id)+'">Ver detalle</button></div></div>').join("")||'<p class="text-secondary">Esta caja todavía no tiene ventas.</p>';
+  $("cashDetailTitle").textContent="Caja "+(c.shift==="night"?"Noche":"Día");
+  $("cashDetailContent").innerHTML='<div class="cash-detail-summary"><div><small>Apertura</small><b>'+esc(c.openedAt)+'</b></div><div><small>Cierre</small><b>'+esc(c.closedAt||"En curso")+'</b></div><div><small>Plata inicial</small><b>'+money(c.openingAmountArs)+'</b></div><div><small>Ventas</small><b>'+money(c.salesTotal)+'</b></div><div><small>Efectivo esperado/cierre</small><b>'+money(c.closingAmountArs??(c.openingAmountArs+c.cashSales-c.withdrawals))+'</b></div></div><p>Comandas: '+c.salesCount+' · Anuladas: '+c.voidCount+'</p><p>Retiros: '+money(c.withdrawals)+'</p><h3 class="detail-heading">Comandas de esta caja</h3><div class="command-list">'+saleRows+'</div>';
+  cashDetailModal.show();
+ }catch(error){note(error.message);}
+};
+$("cashDetailContent").onclick=async e=>{
+ const detail=e.target.closest("[data-sale-details]");
+ if(detail){try{await showSaleDetails(detail.dataset.saleDetails);}catch(error){note(error.message);}return;}
+ if(e.target.closest("[data-back-to-cash]")){
+  const button=document.querySelector('[data-cash-details="'+selectedCashId+'"]');
+  if(button)button.click();return;
+ }
+ const voidButton=e.target.closest("[data-void-sale]");
+ if(voidButton){
+  const reason=prompt("Motivo de anulación (obligatorio):");if(reason===null)return;
+  if(reason.trim().length<3)return note("Ingresá un motivo de al menos 3 caracteres.");
+  if(!confirm("¿Confirmás la anulación de esta venta?"))return;
+  try{await api("/api/sales/void",{method:"POST",body:JSON.stringify({saleId:voidButton.dataset.voidSale,reason:reason.trim()})});await refreshAll();await showSaleDetails(voidButton.dataset.voidSale);note("Venta anulada y stock restituido cuando corresponde.");}
+  catch(error){note(error.message);}
+ }
 };
 $("openingCash").oninput=()=>document.querySelectorAll("[data-opening]").forEach(b=>b.classList.remove("selected"));
 document.querySelectorAll("[data-opening]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-opening]").forEach(x=>x.classList.toggle("selected",x===b));$("openingCash").hidden=b.dataset.opening!=="other";$("openingCash").value=b.dataset.opening==="other"?"":b.dataset.opening;if(b.dataset.opening==="other")$("openingCash").focus();});
