@@ -1,8 +1,8 @@
-# Arquitectura del sistema de gestión
+# Arquitectura de Mostrador
 
 ## Objetivo
 
-Convertir el prototipo de Pepinos en una plataforma web multi-comercio. Cada comercio tiene sus propios usuarios, catálogo, ventas, cajas y movimientos. La separación de datos se aplica en el servidor y en la base de datos; nunca se confía en un identificador de comercio enviado libremente por el navegador.
+Construir Mostrador como una plataforma web multi-comercio. Pepinos es solo el primer entorno de prueba; cada comercio tendrá sus propios usuarios, catálogo, ventas, cajas y movimientos. Cada comercio tiene sus propios usuarios, catálogo, ventas, cajas y movimientos. La separación de datos se aplica en el servidor y en la base de datos; nunca se confía en un identificador de comercio enviado libremente por el navegador.
 
 ## Arquitectura inicial
 
@@ -20,25 +20,32 @@ La tabla `tenants` representa cada comercio. `memberships` relaciona usuarios co
 
 Toda tabla operativa contiene `tenant_id`. Las relaciones entre entidades del mismo comercio usan claves foráneas compuestas cuando corresponde. Cada endpoint privado debe obtener el comercio desde la sesión validada en el servidor; no debe aceptar `tenant_id` del cliente como autoridad.
 
-## Primera entrega implementada
+## Estado implementado
 
-- Migración inicial con comercios, usuarios, membresías, sesiones, categorías, productos, cajas, ventas, ítems, movimientos y auditoría.
-- Worker con health check, configuración inicial de un primer comercio, inicio/cierre de sesión y consulta de sesión.
-- Endpoints de categorías y productos, siempre acotados al comercio de la sesión.
-- Primera API de caja: consultar caja abierta, abrir, cerrar con cálculo de efectivo esperado y registrar retiros con motivo obligatorio.
-- Primera API de ventas: confirmar ventas con precios recalculados en servidor, snapshots de productos, actualización de stock cuando está configurado, auditoría y clave de idempotencia para evitar duplicados por reintentos.
-- Migración de idempotencia por comercio y restricción para impedir dos cajas abiertas simultáneamente en el mismo comercio.
-- Contraseñas derivadas con PBKDF2-SHA-256 y salt aleatorio. Las sesiones usan tokens aleatorios; en D1 se almacena su SHA-256, no el token de sesión.
+- Esquema multi-comercio con comercios, usuarios, membresías, sesiones, categorías, productos, cajas, ventas, ítems, movimientos y auditoría.
+- Autenticación con contraseña derivada mediante PBKDF2-SHA-256 y salt aleatorio; tokens de sesión aleatorios almacenados como hash SHA-256 y cookie HttpOnly/Secure.
+- API de categorías y productos limitada al comercio de la sesión.
+- API de caja: consultar caja abierta, abrir, cerrar, historial y registrar retiros con motivo obligatorio.
+- API de ventas: confirmar con precios recalculados en servidor, snapshots, actualización de stock, auditoría e idempotencia; consulta de historial/detalle y anulación controlada con motivo.
+- Restricciones y triggers SQL para membresías, relaciones entre comercios, ventas/retiros solo en cajas abiertas, una caja abierta por comercio y request_id único por comercio.
+- Frontend conectado opt-in con login, catálogo, ventas, caja e historial. El modo de demostración original continúa separado.
 
-## Antes de usar con ventas reales
+## Brechas conocidas antes del piloto y producción
 
-Esta entrega es una base de infraestructura y API inicial; no reemplaza todavía el prototipo ni está lista para operar una caja real. Las rutas de ventas y caja aún requieren pruebas automatizadas y de integración. Faltan:
-1. Crear D1, aplicar migraciones y configurar secretos/dominio.
-2. Añadir límites de intentos de login, recuperación de contraseña y gestión de sesiones.
-3. Revisar y ampliar los permisos por operación, añadir límites de intentos de acceso y completar operaciones pendientes (anulación controlada, ingresos de caja y reportes).
-4. Conectar el frontend a la API y eliminar todos los datos simulados.
-5. Añadir copias automáticas verificadas y pruebas de restauración.
-6. Probar importes, concurrencia, impresión, cierres y recuperación antes de migrar el uso diario.
+La implementación sigue en fase de desarrollo y no debe considerarse un servicio listo para operar ventas reales. La lista priorizada y los controles revisados están en [SECURITY_REVIEW.md](SECURITY_REVIEW.md). En particular faltan:
+
+1. Rate limiting de login y monitoreo de intentos.
+2. Recuperación segura de contraseñas.
+3. Administración/invitación de usuarios, membresías, roles y revocación de sesiones.
+4. Pruebas de integración completas con dos comercios y una matriz automatizada de permisos.
+5. Backups remotos automáticos, retención y restauración probada.
+6. Pruebas de concurrencia, carga, recuperación y jornadas reales.
+7. Prueba física de impresión y revisión de dispositivos del comercio.
+8. Entorno staging y despliegue productivo verificado con HTTPS, secretos y D1 remoto.
+9. Modo offline con cola y sincronización; no está implementado y no debe prometerse.
+10. Facturación fiscal/ARCA; la comanda actual es solo un comprobante interno.
+
+El alta pública de comercios no está habilitada. El endpoint de bootstrap solo crea el primer comercio cuando la base está vacía y requiere un secreto administrativo.
 
 ## Despliegue local
 
