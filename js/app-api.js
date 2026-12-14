@@ -3,7 +3,7 @@ const API_BASE = window.API_BASE_URL || "http://localhost:8787";
 const $ = id => document.getElementById(id);
 const money = n => new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0}).format(Number(n)||0);
 const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let categories=[],products=[],cart=[],sales=[],cashSessions=[],cashSession=null,cat="Todos",editing=null,user=null,tenant=null;
+let categories=[],products=[],cart=[],sales=[],cashSessions=[],cashSession=null,businessProfile={},cat="Todos",editing=null,user=null,tenant=null;
 let pendingRequestId=null;
 const pm=new bootstrap.Modal($("productModal"));
 const paym=new bootstrap.Modal($("payModal"));
@@ -34,6 +34,9 @@ function showApp(){
  $("loginUserLabel").textContent=user?.fullName||user?.email||"Usuario";
  document.body.classList.add("connected-session");
  const canManageCatalog=["owner","admin","manager"].includes(user?.role);
+ const canManageBusiness=["owner","admin"].includes(user?.role);
+ const businessNav=$("businessProfileNav");
+ if(businessNav)businessNav.hidden=!canManageBusiness;
  const productsNav=document.querySelector('[data-view="productos"]');
  if(productsNav)productsNav.hidden=!canManageCatalog;
  $("newManageCategory").hidden=!canManageCatalog;
@@ -130,16 +133,52 @@ function renderHistory(){
  }).join("")||'<tr><td colspan="8" class="text-center text-secondary p-4">Todavía no hay cajas registradas.</td></tr>';
 }
 async function refreshAll(){
- const [cats,prods,cash,salesData,history]=await Promise.all([
-  api("/api/categories"),api("/api/products"),api("/api/cash/current"),api("/api/sales?limit=100"),api("/api/cash/history")
+ const [cats,prods,cash,salesData,history,profileData]=await Promise.all([
+  api("/api/categories"),api("/api/products"),api("/api/cash/current"),api("/api/sales?limit=100"),api("/api/cash/history"),api("/api/business-profile")
  ]);
  categories=cats.categories||[];
+ businessProfile=profileData.profile||{};
+ if(tenant&&businessProfile.commercialName)tenant.name=businessProfile.commercialName;
+ renderBusinessProfile();
  products=(prods.products||[]).filter(p=>p.active!==0).map(p=>({id:p.id,name:p.name,categoryId:p.categoryId,cat:p.categoryName,subcat:p.description||"",price:p.priceArs,stock:p.stockQuantity}));
  cart=cart.map(row=>{const latest=products.find(p=>p.id===row.id);return latest?{...latest,qty:row.qty}:null;}).filter(Boolean);
  cashSession=cash.cashSession?{...cash.cashSession,shift:cash.cashSession.shift}:null;
  sales=salesData.sales||[];cashSessions=history.cashSessions||[];
  renderProducts();renderCart();renderManage();renderCash();renderHistory();
 }
+function renderBusinessProfile(){
+ const p=businessProfile||{};
+ $("businessCommercialName").value=p.commercialName||tenant?.name||"";
+ $("businessLegalName").value=p.legalName||"";
+ $("businessCuit").value=p.cuit||"";
+ $("businessAddress").value=p.address||"";
+ $("businessIva").value=p.ivaCondition||"";
+ $("businessPhone").value=p.phone||"";
+ $("businessEmail").value=p.email||"";
+ const brand=document.querySelector(".brand strong");
+ if(brand&&p.commercialName)brand.textContent=p.commercialName;
+ const mobile=document.querySelector(".mobile-brand b");
+ if(mobile&&p.commercialName)mobile.textContent=p.commercialName;
+}
+$("businessProfileForm").onsubmit=async e=>{
+ e.preventDefault();
+ const payload={
+  commercialName:$("businessCommercialName").value.trim(),
+  legalName:$("businessLegalName").value.trim(),
+  cuit:$("businessCuit").value.trim(),
+  address:$("businessAddress").value.trim(),
+  ivaCondition:$("businessIva").value,
+  phone:$("businessPhone").value.trim(),
+  email:$("businessEmail").value.trim()
+ };
+ const button=$("saveBusinessProfile");button.disabled=true;
+ try{
+  const result=await api("/api/business-profile",{method:"PATCH",body:JSON.stringify(payload)});
+  businessProfile=result.profile;tenant.name=result.profile.commercialName;renderBusinessProfile();
+  note("Datos del comercio guardados.");
+ }catch(error){note(error.message);}
+ finally{button.disabled=false;}
+};
 async function refreshAfterMutation(message){
  note(message);
  try{await refreshAll();}
@@ -217,20 +256,33 @@ $("payForm").onsubmit=async e=>{
  const paymentMethod=methodMap[$("method").value],receivedArs=paymentMethod==="cash"?Number($("received").value):total();
  if(paymentMethod==="cash"&&receivedArs<total())return note("El importe recibido no alcanza para cubrir el total.");
  const requestId=pendingRequestId||("sale_"+crypto.randomUUID());pendingRequestId=requestId;
- const payload={requestId,items:cart.map(p=>({productId:p.id,quantity:p.qty})),discountArs:discountValue(),extraArs:extraValue(),paymentMethod,receivedArs};
+ const notes=$("saleNotes").value.trim();
+ const payload={requestId,items:cart.map(p=>({productId:p.id,quantity:p.qty})),discountArs:discountValue(),extraArs:extraValue(),paymentMethod,receivedArs,notes};
  const submit=e.submitter;if(submit)submit.disabled=true;
  try{
   const result=await api("/api/sales",{method:"POST",body:JSON.stringify(payload)});
-  const print=$("print").checked;const completed={id:result.sale.id,totalArs:result.sale.totalArs,method:$("method").value,lines:cart.map(p=>({...p})),date:new Date().toLocaleString("es-AR")};
-  cart=[];pendingRequestId=null;resetAdjustments();paym.hide();note("Venta confirmada correctamente.");
+  const print=$("print").checked;const completed={id:result.sale.id,totalArs:result.sale.totalArs,subtotalArs:result.sale.subtotalArs,discountArs:result.sale.discountArs,extraArs:result.sale.extraArs,paymentMethod:result.sale.paymentMethod,receivedArs:result.sale.receivedArs,changeArs:result.sale.changeArs,notes:result.sale.notes,items:cart.map(p=>({name:p.name,quantity:p.qty,unitPriceArs:p.price,lineTotalArs:p.price*p.qty})),createdAt:new Date().toISOString(),status:"confirmed"};
+  cart=[];pendingRequestId=null;$("saleNotes").value="";resetAdjustments();paym.hide();note("Venta confirmada correctamente.");
   try{await refreshAll();}catch(error){note("La venta quedó confirmada, pero no se pudo actualizar la pantalla. Recargá los datos. "+error.message);}
   if(print)printSale(completed);
  }catch(error){note(error.message);}
  finally{if(submit)submit.disabled=false;}
 };
 function printSale(s){
- const w=window.open("","_blank","width=420,height=650");if(!w)return note("El navegador bloqueó la ventana de impresión.");
- w.document.write('<html><head><title>Comanda</title><style>body{font:14px Arial;padding:24px}h2,p{text-align:center}table{width:100%;margin:25px 0}td{padding:8px 0;border-bottom:1px dashed #aaa}td:last-child{text-align:right}.total{text-align:right;font-size:18px;font-weight:bold}</style></head><body><h2>'+esc(tenant.name)+'</h2><p>Comanda<br>'+esc(s.date)+'</p><table>'+s.lines.map(x=>'<tr><td>'+esc(x.name)+' x'+x.qty+'</td><td>'+money(x.price*x.qty)+'</td></tr>').join("")+'</table><p class="total">TOTAL: '+money(s.totalArs)+'</p><p>Pago: '+esc(s.method)+'</p></body></html>');
+ const p=businessProfile||{};
+ const date=new Date(s.createdAt||Date.now()).toLocaleString("es-AR");
+ const methodLabels={cash:"Efectivo",debit:"Débito",credit:"Crédito",transfer:"Transferencia"};
+ const itemRows=(s.items||[]).map(item=>'<tr><td>'+esc(item.name)+'</td><td class="qty">'+item.quantity+'</td><td>'+money(item.unitPriceArs)+'</td><td>'+money(item.lineTotalArs)+'</td></tr>').join("");
+ const businessLines=[
+  p.legalName?'<p><b>Razón social:</b> '+esc(p.legalName)+'</p>':"",
+  p.cuit?'<p><b>CUIT:</b> '+esc(p.cuit)+'</p>':"",
+  p.address?'<p><b>Domicilio:</b> '+esc(p.address)+'</p>':"",
+  p.ivaCondition?'<p><b>IVA:</b> '+esc(p.ivaCondition)+'</p>':"",
+  p.phone?'<p><b>Tel.:</b> '+esc(p.phone)+'</p>':"",
+  p.email?'<p><b>Email:</b> '+esc(p.email)+'</p>':""
+ ].join("");
+ const w=window.open("","_blank","width=460,height=720");if(!w)return note("El navegador bloqueó la ventana de impresión.");
+ w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Comanda interna</title><style>@page{margin:8mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#111;width:100%;max-width:380px;margin:0 auto;padding:8px}h1,h2,p{text-align:center;margin:4px 0}h1{font-size:20px}h2{font-size:15px;margin-top:12px}.business{text-align:left;border-bottom:1px dashed #333;padding:8px 0}.business p{text-align:left;font-size:11px;margin:3px 0}.notice{text-align:center;font-weight:bold;border:1px solid #111;padding:6px;margin:10px 0}.meta{font-size:11px;line-height:1.5;text-align:left}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:11px}th,td{padding:5px 2px;border-bottom:1px dashed #999;text-align:right}th:first-child,td:first-child{text-align:left}th:nth-child(2),td:nth-child(2){text-align:center}.totals p{display:flex;justify-content:space-between;text-align:left;margin:5px 0}.total{font-size:17px;font-weight:bold;border-top:1px solid #111;padding-top:8px}.notes{border-top:1px dashed #333;padding-top:8px;margin-top:10px}.footer{text-align:center;font-size:10px;margin-top:16px}</style></head><body><h1>'+esc(p.commercialName||tenant?.name||"Comercio")+'</h1><div class="business">'+businessLines+'</div><div class="notice">'+(s.status==="voided"?"COMANDA ANULADA":"COMANDA INTERNA · NO ES FACTURA")+'</div><p class="meta"><b>N.º de pedido:</b> '+esc(String(s.id||"").slice(0,8).toUpperCase())+'<br><b>Fecha y hora:</b> '+esc(date)+'</p><h2>Detalle del pedido</h2><table><thead><tr><th>Producto</th><th>Cant.</th><th>Precio</th><th>Importe</th></tr></thead><tbody>'+itemRows+'</tbody></table><div class="totals"><p><span>Subtotal</span><b>'+money(s.subtotalArs)+'</b></p><p><span>Descuento</span><b>− '+money(s.discountArs)+'</b></p><p><span>Adicional</span><b>'+money(s.extraArs)+'</b></p><p class="total"><span>TOTAL</span><b>'+money(s.totalArs)+'</b></p></div><div class="meta"><p><b>Medio de pago:</b> '+esc(methodLabels[s.paymentMethod]||s.paymentMethod||"—")+'</p><p><b>Importe recibido:</b> '+money(s.receivedArs)+'</p><p><b>Vuelto:</b> '+money(s.changeArs)+'</p></div>'+(s.notes?'<div class="notes"><b>Notas:</b> '+esc(s.notes)+'</div>':"")+'<p class="footer">Documento interno de control. No válido como factura fiscal.</p></body></html>');
  w.document.close();w.focus();w.print();
 }
 $("cashAction").onclick=async()=>{
@@ -265,7 +317,7 @@ async function showSaleDetails(saleId){
  const methods={cash:"Efectivo",debit:"Débito",credit:"Crédito",transfer:"Transferencia"};
  const canVoid=["owner","admin","manager"].includes(user?.role);
  $("cashDetailTitle").textContent="Comanda · "+sale.id.slice(0,8);
- $("cashDetailContent").innerHTML='<article class="sale-detail"><div class="sale-detail-head"><strong>'+(sale.status==="confirmed"?"Confirmada":"Anulada")+'</strong>'+(sale.status==="confirmed"&&canVoid?'<button class="action del" data-void-sale="'+esc(sale.id)+'">Anular comanda</button>':"")+'</div><small class="text-secondary">'+esc(sale.createdAt)+'</small><div class="sale-lines">'+lines+'</div><p>Subtotal <b>'+money(sale.subtotalArs)+'</b></p><p>Descuento <b>− '+money(sale.discountArs)+'</b></p><p>Adicional <b>'+money(sale.extraArs)+'</b></p><p class="sale-total">Total <strong>'+money(sale.totalArs)+'</strong></p><p>Medio de pago <b>'+methods[sale.paymentMethod]+'</b></p><p>Importe recibido <b>'+money(sale.receivedArs)+'</b></p><p>Vuelto <b>'+money(sale.changeArs)+'</b></p>'+(sale.status==="voided"?'<p>Motivo de anulación <b>'+esc(sale.voidReason||"—")+'</b></p>':"")+'</article><button class="action" data-back-to-cash>← Volver al detalle de caja</button>';
+ $("cashDetailContent").innerHTML='<article class="sale-detail"><div class="sale-detail-head"><strong>'+(sale.status==="confirmed"?"Confirmada":"Anulada")+'</strong><div><button class="action" data-print-sale="'+esc(sale.id)+'">Imprimir comanda</button>'+(sale.status==="confirmed"&&canVoid?'<button class="action del" data-void-sale="'+esc(sale.id)+'">Anular comanda</button>':"")+'</div></div><small class="text-secondary">'+esc(sale.createdAt)+'</small><div class="sale-lines">'+lines+'</div><p>Subtotal <b>'+money(sale.subtotalArs)+'</b></p><p>Descuento <b>− '+money(sale.discountArs)+'</b></p><p>Adicional <b>'+money(sale.extraArs)+'</b></p><p class="sale-total">Total <strong>'+money(sale.totalArs)+'</strong></p><p>Medio de pago <b>'+methods[sale.paymentMethod]+'</b></p><p>Importe recibido <b>'+money(sale.receivedArs)+'</b></p><p>Vuelto <b>'+money(sale.changeArs)+'</b></p>'+(sale.notes?'<p>Notas <b>'+esc(sale.notes)+'</b></p>':"")+(sale.status==="voided"?'<p>Motivo de anulación <b>'+esc(sale.voidReason||"—")+'</b></p>':"")+'</article><button class="action" data-back-to-cash>← Volver al detalle de caja</button>';
 }
 let selectedCashId=null;
 $("cashHistoryRows").onclick=async e=>{
@@ -288,6 +340,12 @@ $("cashHistoryRows").onclick=async e=>{
  }catch(error){note(error.message);}
 };
 $("cashDetailContent").onclick=async e=>{
+ const printButton=e.target.closest("[data-print-sale]");
+ if(printButton){
+  try{const data=await api("/api/sales?id="+encodeURIComponent(printButton.dataset.printSale));printSale(data.sale);}
+  catch(error){note(error.message);}
+  return;
+ }
  const detail=e.target.closest("[data-sale-details]");
  if(detail){try{await showSaleDetails(detail.dataset.saleDetails);}catch(error){note(error.message);}return;}
  if(e.target.closest("[data-back-to-cash]")){
