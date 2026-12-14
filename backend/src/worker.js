@@ -195,6 +195,49 @@ async function handleLogout(request, env) {
     return json({ ok: true }, 200, { "Set-Cookie": clearCookie() });
 }
 
+function canManageBusiness(user) { return ['owner', 'admin'].includes(user.role); }
+
+async function handleBusinessProfile(request, env, user) {
+    if (request.method === 'GET') {
+        const profile = await env.DB.prepare(`
+            SELECT name AS commercialName, legal_name AS legalName, cuit,
+                   business_address AS address, iva_condition AS ivaCondition,
+                   phone, contact_email AS email
+            FROM tenants WHERE id = ?
+        `).bind(user.tenant_id).first();
+        return json({ profile });
+    }
+    if (request.method !== 'PATCH') return json({ error: 'Método no permitido.' }, 405);
+    if (!canManageBusiness(user)) return json({ error: 'Solo el titular o administrador puede modificar los datos del comercio.' }, 403);
+    const body = await readJson(request);
+    const fields = {
+        commercialName: typeof body?.commercialName === 'string' ? body.commercialName.trim() : '',
+        legalName: typeof body?.legalName === 'string' ? body.legalName.trim() : '',
+        cuit: typeof body?.cuit === 'string' ? body.cuit.trim() : '',
+        address: typeof body?.address === 'string' ? body.address.trim() : '',
+        ivaCondition: typeof body?.ivaCondition === 'string' ? body.ivaCondition.trim() : '',
+        phone: typeof body?.phone === 'string' ? body.phone.trim() : '',
+        email: typeof body?.email === 'string' ? body.email.trim() : ''
+    };
+    if (fields.commercialName.length < 2 || fields.commercialName.length > 80 ||
+        fields.legalName.length > 120 || fields.cuit.length > 20 ||
+        fields.address.length > 180 || fields.ivaCondition.length > 60 ||
+        fields.phone.length > 40 || fields.email.length > 120 ||
+        (fields.email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(fields.email)) ||
+        (fields.cuit && !/^\\d{2}-?\\d{8}-?\\d$/.test(fields.cuit))) {
+        return json({ error: 'Revisá los datos. El nombre comercial es obligatorio; el CUIT debe tener 11 dígitos y el email debe ser válido.' }, 400);
+    }
+    await env.DB.prepare(`
+        UPDATE tenants
+        SET name = ?, legal_name = ?, cuit = ?, business_address = ?,
+            iva_condition = ?, phone = ?, contact_email = ?
+        WHERE id = ?
+    `).bind(fields.commercialName, fields.legalName || null, fields.cuit || null,
+        fields.address || null, fields.ivaCondition || null, fields.phone || null,
+        fields.email || null, user.tenant_id).run();
+    return json({ profile: fields });
+}
+
 function canManageCatalog(user) { return ['owner', 'admin', 'manager'].includes(user.role); }
 async function handleCategories(request, env, user) {
     if (request.method === 'GET') {
@@ -385,7 +428,7 @@ async function handleSales(request, env, user) {
                        s.extra_ars AS extraArs, s.total_ars AS totalArs,
                        s.payment_method AS paymentMethod, s.received_ars AS receivedArs,
                        s.change_ars AS changeArs, s.created_at AS createdAt,
-                       s.voided_at AS voidedAt, s.void_reason AS voidReason,
+                       s.voided_at AS voidedAt, s.void_reason AS voidReason, s.notes,
                        u.full_name AS createdBy
                 FROM sales s JOIN users u ON u.id = s.created_by
                 WHERE s.tenant_id = ? AND s.id = ?
@@ -466,7 +509,7 @@ async function handleSales(request, env, user) {
     const discountArs = body?.discountArs ?? 0;
     const extraArs = body?.extraArs ?? 0;
     if (!/^[A-Za-z0-9_-]{12,80}$/.test(requestId)) return json({ error: 'Falta un identificador único de operación.' }, 400);
-    if (!Array.isArray(items) || items.length < 1 || items.length > 100 || !validMoney(discountArs) || !validMoney(extraArs) || !['cash', 'debit', 'credit', 'transfer'].includes(body.paymentMethod)) return json({ error: 'Revisá los productos, descuentos, adicionales y medio de pago.' }, 400);
+    if (!Array.isArray(items) || items.length < 1 || items.length > 100 || !validMoney(discountArs) || !validMoney(extraArs) || !['cash', 'debit', 'credit', 'transfer'].includes(body.paymentMethod) || (body.notes !== undefined && (typeof body.notes !== 'string' || body.notes.trim().length > 500))) return json({ error: 'Revisá los productos, descuentos, adicionales, notas y medio de pago.' }, 400);
     const duplicate = await env.DB.prepare('SELECT id, total_ars AS totalArs, status, created_at AS createdAt FROM sales WHERE tenant_id = ? AND request_id = ?').bind(user.tenant_id, requestId).first();
     if (duplicate) return json({ sale: duplicate, duplicate: true });
     const cashSession = await getOpenCash(env, user.tenant_id);
@@ -500,8 +543,8 @@ async function handleSales(request, env, user) {
     const changeArs = body.paymentMethod === 'cash' ? receivedArs - totalArs : 0;
     const saleId = randomId();
     const statements = [
-        env.DB.prepare(`INSERT INTO sales (id, tenant_id, cash_session_id, created_by, request_id, subtotal_ars, discount_ars, extra_ars, total_ars, payment_method, received_ars, change_ars) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-            .bind(saleId, user.tenant_id, cashSession.id, user.id, requestId, subtotalArs, discountArs, extraArs, totalArs, body.paymentMethod, receivedArs, changeArs)
+        env.DB.prepare(`INSERT INTO sales (id, tenant_id, cash_session_id, created_by, request_id, subtotal_ars, discount_ars, extra_ars, total_ars, payment_method, received_ars, change_ars, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+            .bind(saleId, user.tenant_id, cashSession.id, user.id, requestId, subtotalArs, discountArs, extraArs, totalArs, body.paymentMethod, receivedArs, changeArs, (body.notes || '').trim() || null)
     ];
     for (const line of saleLines) {
         statements.push(env.DB.prepare('INSERT INTO sale_items (id, tenant_id, sale_id, product_id, product_name_snapshot, unit_price_ars, quantity, line_total_ars) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
@@ -522,7 +565,7 @@ async function handleSales(request, env, user) {
         if (String(error?.message || '').toLowerCase().includes('check constraint')) return json({ error: 'Stock insuficiente para completar la venta.' }, 409);
         throw error;
     }
-    return json({ sale: { id: saleId, totalArs, subtotalArs, discountArs, extraArs, paymentMethod: body.paymentMethod, receivedArs, changeArs, status: 'confirmed' } }, 201);
+    return json({ sale: { id: saleId, totalArs, subtotalArs, discountArs, extraArs, paymentMethod: body.paymentMethod, receivedArs, changeArs, notes: (body.notes || '').trim() || null, status: 'confirmed' } }, 201);
 }
 
 export default {
@@ -546,7 +589,7 @@ export default {
                 response = await handleMe(request, env);
             } else if (url.pathname === "/api/auth/logout" && request.method === "POST") {
                 response = await handleLogout(request, env);
-            } else if (url.pathname === '/api/categories') {
+            } else if (url.pathname === '/api/business-profile') {\n                const user = await currentUser(request, env);\n                response = user ? await handleBusinessProfile(request, env, user) : json({ error: 'Sesión requerida.' }, 401);\n            } else if (url.pathname === '/api/categories') {
                 const user = await currentUser(request, env);
                 response = user ? await handleCategories(request, env, user) : json({ error: 'Sesión requerida.' }, 401);
             } else if (url.pathname === '/api/products') {
