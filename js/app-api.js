@@ -103,7 +103,8 @@ function renderManage(){
  const query=$("manageSearch").value.toLowerCase();
  $("manageSections").innerHTML=activeCategories().map(c=>{
   const rows=products.filter(p=>p.categoryId===c.id&&p.active!==0&&p.name.toLowerCase().includes(query));
-  return '<section class="panel manage-section"><div class="manage-section-head"><h2>'+esc(c.name)+'</h2><button class="btn-main" data-new-product="'+esc(c.id)+'">＋ Nuevo producto</button></div><div class="table-responsive"><table class="table"><thead><tr><th>PRODUCTO</th><th>PRECIO</th><th>STOCK</th><th></th></tr></thead><tbody>'+rows.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+money(p.price)+'</td><td>'+(p.stock===null?"—":p.stock)+'</td><td class="text-end"><button class="action" data-edit="'+esc(p.id)+'">Editar</button><button class="action del" data-del="'+esc(p.id)+'">Desactivar</button></td></tr>').join("")||'<tr><td colspan="4" class="text-secondary">Todavía no hay productos.</td></tr>'+'</tbody></table></div></section>';
+  const productRows=rows.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+money(p.price)+'</td><td>'+(p.stock===null?"—":p.stock)+'</td><td class="text-end"><button class="action" data-edit="'+esc(p.id)+'">Editar</button><button class="action del" data-del="'+esc(p.id)+'">Desactivar</button></td></tr>').join("")||'<tr><td colspan="4" class="text-secondary">Todavía no hay productos.</td></tr>';
+  return '<section class="panel manage-section"><div class="manage-section-head"><h2>'+esc(c.name)+'</h2><button class="btn-main" data-new-product="'+esc(c.id)+'">＋ Nuevo producto</button></div><div class="table-responsive"><table class="table"><thead><tr><th>PRODUCTO</th><th>PRECIO</th><th>STOCK</th><th></th></tr></thead><tbody>'+productRows+'</tbody></table></div></section>';
  }).join("")||'<div class="panel table-panel text-secondary">Todavía no hay categorías.</div>';
 }
 function renderCash(){
