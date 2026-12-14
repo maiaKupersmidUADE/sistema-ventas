@@ -15,7 +15,9 @@ const setupSecret = "integration-test-secret";
 const isWindows = process.platform === "win32";
 const child = spawn(process.execPath, [
   "node_modules/wrangler/bin/wrangler.js", "dev",
-  "--config", "backend/wrangler.api-test.toml", "--port", String(port)
+  "--config", "backend/wrangler.api-test.toml", "--port", String(port),
+  "--var", "SETUP_SECRET:integration-test-secret",
+  "--var", "APP_ORIGIN:http://localhost:8790"
 ], { stdio: "ignore", detached: !isWindows });
 
 let cookie = "";
