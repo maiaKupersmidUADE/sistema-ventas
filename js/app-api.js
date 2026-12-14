@@ -261,7 +261,8 @@ $("payForm").onsubmit=async e=>{
  const submit=e.submitter;if(submit)submit.disabled=true;
  try{
   const result=await api("/api/sales",{method:"POST",body:JSON.stringify(payload)});
-  const print=$("print").checked;const completed={id:result.sale.id,totalArs:result.sale.totalArs,subtotalArs:result.sale.subtotalArs,discountArs:result.sale.discountArs,extraArs:result.sale.extraArs,paymentMethod:result.sale.paymentMethod,receivedArs:result.sale.receivedArs,changeArs:result.sale.changeArs,notes:result.sale.notes,items:cart.map(p=>({name:p.name,quantity:p.qty,unitPriceArs:p.price,lineTotalArs:p.price*p.qty})),createdAt:new Date().toISOString(),status:"confirmed"};
+  const detail=await api("/api/sales?id="+encodeURIComponent(result.sale.id));
+  const print=$("print").checked;const completed=detail.sale;
   cart=[];pendingRequestId=null;$("saleNotes").value="";resetAdjustments();paym.hide();note("Venta confirmada correctamente.");
   try{await refreshAll();}catch(error){note("La venta quedó confirmada, pero no se pudo actualizar la pantalla. Recargá los datos. "+error.message);}
   if(print)printSale(completed);
