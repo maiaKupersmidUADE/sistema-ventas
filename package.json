@@ -9,7 +9,10 @@
     "check": "node --check backend/src/worker.js && node --check js/app-api.js && python backend/tests/validate_migrations.py",
     "setup:local": "powershell -ExecutionPolicy Bypass -File scripts/setup-local.ps1",
     "test:api": "node backend/tests/smoke-api.mjs",
-    "test:browser": "node backend/tests/smoke-browser.mjs"
+    "test:browser": "node backend/tests/smoke-browser.mjs",
+    "pretest:api": "wrangler d1 migrations apply gestion-comercios-api-test --local --config backend/wrangler.api-test.toml && wrangler d1 execute gestion-comercios-api-test --local --config backend/wrangler.api-test.toml --file backend/tests/reset_local_test_data.sql",
+    "pretest:browser": "wrangler d1 migrations apply gestion-comercios-browser-test --local --config backend/wrangler.browser-test.toml && wrangler d1 execute gestion-comercios-browser-test --local --config backend/wrangler.browser-test.toml --file backend/tests/reset_local_test_data.sql",
+    "test:all": "npm run check && npm run test:api && npm run test:browser"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
