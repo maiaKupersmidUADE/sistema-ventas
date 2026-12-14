@@ -1,13 +1,13 @@
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 
-const base = "http://127.0.0.1:8787";
-const origin = "http://localhost:8788";
+const base = "http://127.0.0.1:8789";
+const origin = "http://localhost:8790";
 const setupSecret = "integration-test-secret";
 const isWindows = process.platform === "win32";
 const child = spawn(process.execPath, [
   "node_modules/wrangler/bin/wrangler.js", "dev",
-  "--config", "backend/wrangler.local.toml", "--port", "8787"
+  "--config", "backend/wrangler.api-test.toml", "--port", "8789"
 ], { stdio: "ignore", detached: !isWindows });
 
 let cookie = "";
