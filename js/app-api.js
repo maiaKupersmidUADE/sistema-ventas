@@ -258,18 +258,19 @@ $("payForm").onsubmit=async e=>{
  const requestId=pendingRequestId||("sale_"+crypto.randomUUID());pendingRequestId=requestId;
  const notes=$("saleNotes").value.trim();
  const payload={requestId,items:cart.map(p=>({productId:p.id,quantity:p.qty})),discountArs:discountValue(),extraArs:extraValue(),paymentMethod,receivedArs,notes};
+ const shouldPrint=$("print").checked;
+ const printWindow=shouldPrint?window.open("","_blank","width=460,height=720"):null;
  const submit=e.submitter;if(submit)submit.disabled=true;
  try{
   const result=await api("/api/sales",{method:"POST",body:JSON.stringify(payload)});
   const completed=result.duplicate?(await api("/api/sales?id="+encodeURIComponent(result.sale.id))).sale:result.sale;
-  const print=$("print").checked;
   cart=[];pendingRequestId=null;$("saleNotes").value="";resetAdjustments();paym.hide();note("Venta confirmada correctamente.");
   try{await refreshAll();}catch(error){note("La venta quedó confirmada, pero no se pudo actualizar la pantalla. Recargá los datos. "+error.message);}
-  if(print)printSale(completed);
- }catch(error){note(error.message);}
+  if(shouldPrint){if(printWindow)printSale(completed,printWindow);else note("La venta se confirmó, pero el navegador bloqueó la ventana de impresión. Podés reimprimirla desde el historial.");}
+ }catch(error){if(printWindow)printWindow.close();note(error.message);}
  finally{if(submit)submit.disabled=false;}
 };
-function printSale(s){
+function printSale(s,targetWindow){
  const p=businessProfile||{};
  const date=new Date(s.createdAt||Date.now()).toLocaleString("es-AR");
  const methodLabels={cash:"Efectivo",debit:"Débito",credit:"Crédito",transfer:"Transferencia"};
@@ -282,7 +283,7 @@ function printSale(s){
   p.phone?'<p><b>Tel.:</b> '+esc(p.phone)+'</p>':"",
   p.email?'<p><b>Email:</b> '+esc(p.email)+'</p>':""
  ].join("");
- const w=window.open("","_blank","width=460,height=720");if(!w)return note("El navegador bloqueó la ventana de impresión.");
+ const w=targetWindow===undefined?window.open("","_blank","width=460,height=720"):targetWindow;if(!w)return note("El navegador bloqueó la ventana de impresión.");
  w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Comanda interna</title><style>@page{margin:4mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#111;width:72mm;max-width:100%;margin:0 auto;padding:2mm}h1,h2,p{text-align:center;margin:4px 0}h1{font-size:20px}h2{font-size:15px;margin-top:12px}.business{text-align:left;border-bottom:1px dashed #333;padding:8px 0}.business p{text-align:left;font-size:11px;margin:3px 0}.notice{text-align:center;font-weight:bold;border:1px solid #111;padding:6px;margin:10px 0}.meta{font-size:11px;line-height:1.5;text-align:left}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:11px}th,td{padding:5px 2px;border-bottom:1px dashed #999;text-align:right}th:first-child,td:first-child{text-align:left}th:nth-child(2),td:nth-child(2){text-align:center}.totals p{display:flex;justify-content:space-between;text-align:left;margin:5px 0}.total{font-size:17px;font-weight:bold;border-top:1px solid #111;padding-top:8px}.notes{border-top:1px dashed #333;padding-top:8px;margin-top:10px}.footer{text-align:center;font-size:10px;margin-top:16px}</style></head><body><h1>'+esc(p.commercialName||tenant?.name||"Comercio")+'</h1><div class="business">'+businessLines+'</div><div class="notice">'+(s.status==="voided"?"COMANDA ANULADA":"COMANDA INTERNA · NO ES FACTURA")+'</div><p class="meta"><b>N.º de pedido:</b> '+esc(String(s.id||"").slice(0,8).toUpperCase())+'<br><b>Fecha y hora:</b> '+esc(date)+'</p><h2>Detalle del pedido</h2><table><thead><tr><th>Producto</th><th>Cant.</th><th>Precio</th><th>Importe</th></tr></thead><tbody>'+itemRows+'</tbody></table><div class="totals"><p><span>Subtotal</span><b>'+money(s.subtotalArs)+'</b></p><p><span>Descuento</span><b>− '+money(s.discountArs)+'</b></p><p><span>Adicional</span><b>'+money(s.extraArs)+'</b></p><p class="total"><span>TOTAL</span><b>'+money(s.totalArs)+'</b></p></div><div class="meta"><p><b>Medio de pago:</b> '+esc(methodLabels[s.paymentMethod]||s.paymentMethod||"—")+'</p><p><b>Importe recibido:</b> '+money(s.receivedArs)+'</p><p><b>Vuelto:</b> '+money(s.changeArs)+'</p></div>'+(s.notes?'<div class="notes"><b>Notas:</b> '+esc(s.notes)+'</div>':"")+'<p class="footer">Documento interno de control. No válido como factura fiscal.</p></body></html>');
  w.document.close();w.focus();w.print();
 }
@@ -343,8 +344,10 @@ $("cashHistoryRows").onclick=async e=>{
 $("cashDetailContent").onclick=async e=>{
  const printButton=e.target.closest("[data-print-sale]");
  if(printButton){
-  try{const data=await api("/api/sales?id="+encodeURIComponent(printButton.dataset.printSale));printSale(data.sale);}
-  catch(error){note(error.message);}
+  const printWindow=window.open("","_blank","width=460,height=720");
+  if(!printWindow)return note("El navegador bloqueó la ventana de impresión.");
+  try{const data=await api("/api/sales?id="+encodeURIComponent(printButton.dataset.printSale));printSale(data.sale,printWindow);}
+  catch(error){printWindow.close();note(error.message);}
   return;
  }
  const detail=e.target.closest("[data-sale-details]");
