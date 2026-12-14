@@ -128,7 +128,7 @@ try {
   const printPopupPromise = page.waitForEvent("popup");
   await page.locator("#cashDetailContent [data-print-sale]").click();
   const printPage = await printPopupPromise;
-  await printPage.locator("body").waitFor();
+  await printPage.waitForFunction(() => document.body?.innerText.includes("COMANDA INTERNA"));
   assert.match(await printPage.locator("body").innerText(), /COMANDA INTERNA/);
   await printPage.close();
   await page.locator("#cashDetailContent [data-void-sale]").waitFor();
