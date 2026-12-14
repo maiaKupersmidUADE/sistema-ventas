@@ -1,6 +1,6 @@
-# Plataforma de gestión comercial
+# Mostrador — plataforma de gestión comercial
 
-Este repositorio contiene el frontend inicial del punto de venta de Pepinos y la nueva base técnica para convertirlo en una plataforma multi-comercio.
+Este repositorio contiene el prototipo inicial de punto de venta y la base técnica de Mostrador, una plataforma web multi-comercio. Pepinos es únicamente el primer entorno de prueba; no forma parte de la marca ni limita el producto.
 
 ## Estado actual
 
@@ -24,7 +24,7 @@ Consultar [DEPLOYMENT.md](DEPLOYMENT.md) para preparar Cloudflare Pages, Workers
 
 ## Backend
 
-La base incluye autenticación, categorías, productos, ventas y caja. El modo conectado integra login, catálogo, ventas, retiros, cierres, historial y anulación controlada. CI ejecuta pruebas de API y un recorrido real con Chromium en bases D1 locales aisladas del comercio: login, catálogo, carrito, pago, edición de productos, creación de categorías, retiros, historial, anulación, cierre de caja y cierre de sesión. También verifica reintentos idempotentes, stock insuficiente y aislamiento de membresías. Aún falta la revisión manual de tamaños de pantalla y permisos con distintos perfiles.
+La base incluye autenticación, categorías, productos, ventas y caja. El modo conectado integra login, catálogo, ventas, retiros, cierres, historial y anulación controlada. Las pruebas automatizadas disponibles se ejecutan localmente sobre bases D1 aisladas del comercio: integración de API y recorrido de interfaz con Chromium. Cubren login, catálogo, carrito, pago, edición de productos, creación de categorías, retiros, historial, anulación, cierre de caja y logout. La prueba de API también verifica reintentos idempotentes, stock insuficiente y algunos rechazos de seguridad. Esto no equivale todavía a una suite completa de aislamiento entre dos comercios ni a pruebas de todos los roles.
 
 Consultar [backend/API.md](backend/API.md) para los contratos de las rutas, [backend/wrangler.toml](backend/wrangler.toml) y [ARCHITECTURE.md](ARCHITECTURE.md) antes de configurar el despliegue.
 
@@ -56,7 +56,7 @@ Las pruebas usan bases D1 locales exclusivas (`gestion-comercios-api-test` y `ge
 
 Las pruebas reinician sus propias bases de datos de prueba antes de cada ejecución. No cambies sus nombres para apuntarlos a la base del comercio.
 
-Consultar [PILOT_CHECKLIST.md](PILOT_CHECKLIST.md) para el recorrido de prueba en el comercio.
+Consultar [PILOT_CHECKLIST.md](PILOT_CHECKLIST.md) para el recorrido de prueba en el comercio y [SECURITY_REVIEW.md](SECURITY_REVIEW.md) para los controles presentes y los bloqueantes antes de producción.
 
 ## Importante
 
