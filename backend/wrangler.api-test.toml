@@ -1,0 +1,12 @@
+name = "gestion-comercios-api-test"
+main = "src/worker.js"
+compatibility_date = "2026-12-13"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gestion-comercios-api-test"
+database_id = "00000000-0000-0000-0000-000000000003"
+migrations_dir = "migrations"
+
+[vars]
+APP_ORIGIN = "http://localhost:8790"
