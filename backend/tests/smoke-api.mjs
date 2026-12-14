@@ -122,7 +122,8 @@ try {
 
   const detail = await request("/api/sales?id=" + encodeURIComponent(sale.data.sale.id));
   assert.equal(detail.status, 200);
-  assert.equal(detail.data.sale.items.length, 1);\n  assert.equal(detail.data.sale.notes, "Sin cebolla");
+  assert.equal(detail.data.sale.items.length, 1);
+  assert.equal(detail.data.sale.notes, "Sin cebolla");
 
   const voided = await request("/api/sales/void", {
     method: "POST", body: { saleId: sale.data.sale.id, reason: "Prueba de anulación" }
