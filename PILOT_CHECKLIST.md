@@ -1,6 +1,6 @@
-# Lista de verificación para la prueba piloto de Pepinos
+# Lista de verificación para el primer comercio piloto
 
-Esta lista sirve para probar el sistema en paralelo con Datalive. No reemplazar Datalive ni usar el sistema nuevo como única caja hasta completar las pruebas y revisar los resultados.
+Esta lista sirve para probar Mostrador en paralelo con el sistema actual del comercio (Datalive en el primer piloto). No reemplazar Datalive ni usar el sistema nuevo como única caja hasta completar las pruebas y revisar los resultados.
 
 ## Antes de ir al comercio
 
