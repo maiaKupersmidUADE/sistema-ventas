@@ -1,13 +1,21 @@
 import { spawn } from "node:child_process";
+import { createServer } from "node:net";
 import assert from "node:assert/strict";
 
-const base = "http://127.0.0.1:8789";
+const portProbe = createServer();
+await new Promise((resolve, reject) => {
+  portProbe.once("error", reject);
+  portProbe.listen(0, "127.0.0.1", resolve);
+});
+const port = portProbe.address().port;
+await new Promise(resolve => portProbe.close(resolve));
+const base = `http://127.0.0.1:${port}`;
 const origin = "http://localhost:8790";
 const setupSecret = "integration-test-secret";
 const isWindows = process.platform === "win32";
 const child = spawn(process.execPath, [
   "node_modules/wrangler/bin/wrangler.js", "dev",
-  "--config", "backend/wrangler.api-test.toml", "--port", "8789"
+  "--config", "backend/wrangler.api-test.toml", "--port", String(port)
 ], { stdio: "ignore", detached: !isWindows });
 
 let cookie = "";
