@@ -38,6 +38,7 @@
                     data-view="productos">▤　Productos</button>
                 <button class="nav-link" data-view="caja">▣　Caja</button><button class="nav-link"
                     data-view="historial">◷　Historial</button>
+            <button class="nav-link" data-view="comercio" id="businessProfileNav">⚙　Datos del comercio</button>
             </nav>
             <div class="side-foot">●　Panel de gestión<small id="appModeLabel">　　Vista de demostración</small></div>
         </aside>
@@ -127,6 +128,23 @@
                     </div>
                 </div>
             </section>
+            <section class="view" id="view-comercio">
+                <div class="heading">
+                    <div><small>IDENTIDAD DEL NEGOCIO</small><h1>Datos del comercio</h1><p>Esta información aparecerá en las comandas internas que se impriman. No genera facturas fiscales.</p></div>
+                </div>
+                <form id="businessProfileForm" class="panel business-profile-form">
+                    <div class="business-profile-grid">
+                        <div><label for="businessCommercialName">Nombre comercial *</label><input id="businessCommercialName" class="form-control" maxlength="80" required placeholder="Ej. Pepinos"></div>
+                        <div><label for="businessLegalName">Razón social</label><input id="businessLegalName" class="form-control" maxlength="120" placeholder="Nombre legal del titular o empresa"></div>
+                        <div><label for="businessCuit">CUIT</label><input id="businessCuit" class="form-control" maxlength="13" placeholder="XX-XXXXXXXX-X"></div>
+                        <div><label for="businessIva">Condición frente al IVA</label><select id="businessIva" class="form-select"><option value="">Seleccionar</option><option>Responsable inscripto</option><option>Monotributo</option><option>Exento</option><option>Consumidor final</option><option>No informado</option></select></div>
+                        <div class="business-profile-wide"><label for="businessAddress">Domicilio comercial</label><input id="businessAddress" class="form-control" maxlength="180" placeholder="Calle, número, localidad y provincia"></div>
+                        <div><label for="businessPhone">Teléfono de contacto</label><input id="businessPhone" class="form-control" maxlength="40" placeholder="Teléfono"></div>
+                        <div><label for="businessEmail">Email de contacto</label><input id="businessEmail" class="form-control" type="email" maxlength="120" placeholder="contacto@comercio.com"></div>
+                    </div>
+                    <div class="business-profile-footer"><small>Los campos sin completar se omitirán de la comanda.</small><button class="btn-main" id="saveBusinessProfile" type="submit">Guardar datos del comercio</button></div>
+                </form>
+            </section>
         </main>
     </div>
     <div class="modal fade" id="productModal" tabindex="-1">
@@ -182,6 +200,7 @@
                         </select><label>Importe recibido</label><input id="received" class="form-control" type="number" min="0" placeholder="0">
                         <div id="cashQuickAmounts" class="cash-quick-amounts"><button type="button" data-received="exact">Justo</button><button type="button" data-received="10000">$ 10.000</button><button type="button" data-received="15000">$ 15.000</button><button type="button" data-received="20000">$ 20.000</button><button type="button" data-received="25000">$ 25.000</button><button type="button" data-received="30000">$ 30.000</button></div>
                         <p class="change">Vuelto <b id="change">$ 0</b></p>
+                        <label for="saleNotes" class="mt-3">Notas del pedido (opcional)</label><textarea id="saleNotes" class="form-control" rows="2" maxlength="500" placeholder="Indicaciones o aclaraciones para la comanda"></textarea>
                         <div class="form-check"><input id="print" class="form-check-input" type="checkbox"
                                 checked><label class="form-check-label">Imprimir comanda al finalizar</label></div>
                     </div>
