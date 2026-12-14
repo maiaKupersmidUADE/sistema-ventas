@@ -274,9 +274,16 @@ $("cashHistoryRows").onclick=async e=>{
  selectedCashId=c.id;
  try{
   const data=await api("/api/sales?cashSessionId="+encodeURIComponent(c.id));
-  const saleRows=(data.sales||[]).map(s=>'<div class="command-row"><div><strong>Comanda '+esc(s.id.slice(0,8))+'</strong><small>'+esc(s.createdAt)+' · '+(s.status==="confirmed"?"Confirmada":"Anulada")+'</small></div><div><b>'+money(s.totalArs)+'</b><button class="action" data-sale-details="'+esc(s.id)+'">Ver detalle</button></div></div>').join("")||'<p class="text-secondary">Esta caja todavía no tiene ventas.</p>';
+  const sessionSales=data.sales||[];
+  const saleRows=sessionSales.map(s=>'<div class="command-row"><div><strong>Comanda '+esc(s.id.slice(0,8))+'</strong><small>'+esc(s.createdAt)+' · '+(s.status==="confirmed"?"Confirmada":"Anulada")+'</small></div><div><b>'+money(s.totalArs)+'</b><button class="action" data-sale-details="'+esc(s.id)+'">Ver detalle</button></div></div>').join("")||'<p class="text-secondary">Esta caja todavía no tiene ventas.</p>';
+  const methods=[["cash","Efectivo"],["debit","Débito"],["credit","Crédito"],["transfer","Transferencia"]];
+  const paymentRows=methods.map(([key,label])=>{
+   const amount=sessionSales.filter(s=>s.status==="confirmed"&&s.paymentMethod===key).reduce((sum,s)=>sum+s.totalArs,0);
+   return '<p>'+label+' <b>'+money(amount)+'</b></p>';
+  }).join("");
+  const withdrawalRows=(c.withdrawalDetails||[]).map(m=>'<div class="command-row"><div><strong>'+esc(m.reason)+'</strong><small>'+esc(m.createdAt)+'</small></div><b>'+money(m.amountArs)+'</b></div>').join("")||'<p class="text-secondary">No hubo retiros en esta caja.</p>';
   $("cashDetailTitle").textContent="Caja "+(c.shift==="night"?"Noche":"Día");
-  $("cashDetailContent").innerHTML='<div class="cash-detail-summary"><div><small>Apertura</small><b>'+esc(c.openedAt)+'</b></div><div><small>Cierre</small><b>'+esc(c.closedAt||"En curso")+'</b></div><div><small>Plata inicial</small><b>'+money(c.openingAmountArs)+'</b></div><div><small>Ventas</small><b>'+money(c.salesTotal)+'</b></div><div><small>Efectivo esperado/cierre</small><b>'+money(c.closingAmountArs??(c.openingAmountArs+c.cashSales-c.withdrawals))+'</b></div></div><p>Comandas: '+c.salesCount+' · Anuladas: '+c.voidCount+'</p><p>Retiros: '+money(c.withdrawals)+'</p><h3 class="detail-heading">Comandas de esta caja</h3><div class="command-list">'+saleRows+'</div>';
+  $("cashDetailContent").innerHTML='<div class="cash-detail-summary"><div><small>Apertura</small><b>'+esc(c.openedAt)+'</b></div><div><small>Cierre</small><b>'+esc(c.closedAt||"En curso")+'</b></div><div><small>Plata inicial</small><b>'+money(c.openingAmountArs)+'</b></div><div><small>Ventas</small><b>'+money(c.salesTotal)+'</b></div><div><small>Efectivo esperado/cierre</small><b>'+money(c.closingAmountArs??(c.openingAmountArs+c.cashSales-c.withdrawals))+'</b></div></div><p>Comandas: '+c.salesCount+' · Anuladas: '+c.voidCount+'</p><h3 class="detail-heading">Ventas por medio de pago</h3><div class="payment-breakdown">'+paymentRows+'</div><h3 class="detail-heading">Retiros de caja</h3><div class="command-list">'+withdrawalRows+'</div><h3 class="detail-heading">Comandas de esta caja</h3><div class="command-list">'+saleRows+'</div>';
   cashDetailModal.show();
  }catch(error){note(error.message);}
 };
