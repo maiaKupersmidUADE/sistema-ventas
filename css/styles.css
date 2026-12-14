@@ -963,3 +963,16 @@ html.api-mode .app{display:none}
 @media(max-width:600px){.login-card{padding:25px 20px}.header-user{gap:6px}#loginUserLabel{display:none}}
 
 .header-user #loginUserLabel,.header-user #logoutButton{display:none}.connected-session .header-user #loginUserLabel{display:inline}.connected-session .header-user #logoutButton{display:inline-flex}
+
+
+/* Perfil comercial y comanda interna */
+.business-profile-form{padding:24px;max-width:920px}
+.business-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.business-profile-grid>div{min-width:0}
+.business-profile-form label{display:block;font-size:12px;font-weight:700;margin:0 0 7px}
+.business-profile-wide{grid-column:1/-1}
+.business-profile-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
+.business-profile-footer small{color:var(--muted);font-size:11px}
+.sale-detail-head>div{display:flex;gap:8px;flex-wrap:wrap}
+#saleNotes{resize:vertical}
+@media(max-width:650px){.business-profile-form{padding:16px}.business-profile-grid{grid-template-columns:1fr;gap:14px}.business-profile-wide{grid-column:auto}.business-profile-footer{align-items:stretch;flex-direction:column}.business-profile-footer .btn-main{width:100%}}
