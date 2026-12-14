@@ -12,7 +12,9 @@ assert {"idx_sales_tenant_request", "idx_cash_one_open_per_tenant", "idx_sales_t
 triggers = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'trigger'")}
 assert {"sessions_require_membership_insert", "sales_require_membership_insert", "cash_movements_require_membership_insert", "audit_log_require_membership_insert", "sales_require_open_cash_insert", "cash_movements_require_open_cash_insert"}.issubset(triggers)
 sale_columns = {row[1] for row in db.execute("PRAGMA table_info(sales)")}
-assert {"voided_by", "voided_at", "void_reason"}.issubset(sale_columns)
+assert {"voided_by", "voided_at", "void_reason", "notes"}.issubset(sale_columns)
+tenant_columns = {row[1] for row in db.execute("PRAGMA table_info(tenants)")}
+assert {"legal_name", "cuit", "business_address", "iva_condition", "phone", "contact_email"}.issubset(tenant_columns)
 
 db.execute("INSERT INTO tenants (id, name, slug) VALUES ('t1', 'Comercio de prueba', 'prueba'), ('t2', 'Otro comercio', 'otro')")
 db.execute("INSERT INTO users (id, email, full_name, password_hash, password_salt, password_iterations) VALUES ('u1', 'test@example.com', 'Usuario de prueba', 'hash', 'salt', 1000), ('u2', 'other@example.com', 'Otro usuario', 'hash', 'salt', 1000)")
