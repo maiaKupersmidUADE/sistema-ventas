@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Construir Mostrador como una plataforma web multi-comercio. Pepinos es solo el primer entorno de prueba; cada comercio tendrá sus propios usuarios, catálogo, ventas, cajas y movimientos. Cada comercio tiene sus propios usuarios, catálogo, ventas, cajas y movimientos. La separación de datos se aplica en el servidor y en la base de datos; nunca se confía en un identificador de comercio enviado libremente por el navegador.
+Construir Mostrador como una plataforma web multi-comercio. Pepinos es solo el primer entorno de prueba; cada comercio tendrá sus propios usuarios, catálogo, ventas, cajas y movimientos. La separación de datos se aplica en el servidor y en la base de datos; nunca se confía en un identificador de comercio enviado libremente por el navegador.
 
 ## Arquitectura inicial
 
