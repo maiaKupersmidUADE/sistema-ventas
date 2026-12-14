@@ -125,6 +125,12 @@ try {
   await page.locator("#cashHistoryRows [data-cash-details]").first().click();
   await page.locator("#cashDetailModal.show").waitFor();
   await page.locator("#cashDetailContent [data-sale-details]").first().click();
+  const printPopupPromise = page.waitForEvent("popup");
+  await page.locator("#cashDetailContent [data-print-sale]").click();
+  const printPage = await printPopupPromise;
+  await printPage.locator("body").waitFor();
+  assert.match(await printPage.locator("body").innerText(), /COMANDA INTERNA/);
+  await printPage.close();
   await page.locator("#cashDetailContent [data-void-sale]").waitFor();
   await page.locator("#cashDetailContent [data-void-sale]").click();
   await page.waitForFunction(() => document.getElementById("toastText")?.textContent.includes("Venta anulada"));
