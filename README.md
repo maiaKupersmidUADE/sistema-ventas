@@ -9,6 +9,10 @@ Este repositorio contiene el frontend inicial del punto de venta de Pepinos y la
 - `backend/`: primera base de API y esquema de base de datos multi-tenant.
 - `ARCHITECTURE.md`: decisiones de arquitectura, alcance y próximos pasos.
 
+## Despliegue online
+
+Consultar [DEPLOYMENT.md](DEPLOYMENT.md) para preparar Cloudflare Pages, Workers, D1, dominios y la publicación por etapas. `js/config.js` contiene únicamente la URL pública de la API; nunca debe contener secretos. El alta pública de comercios todavía no está habilitada.
+
 ## Arquitectura objetivo
 
 - Frontend estático publicado en Cloudflare Pages.
