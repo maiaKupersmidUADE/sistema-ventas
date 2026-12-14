@@ -2,8 +2,8 @@ import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
-const apiBase = "http://localhost:8787";
-const webBase = "http://localhost:8788";
+const apiBase = "http://localhost:8791";
+const webBase = "http://localhost:8792";
 const origin = webBase;
 const secret = "integration-test-secret";
 const isWindows = process.platform === "win32";
@@ -38,7 +38,7 @@ async function api(path, { method = "GET", body, auth = true, setup = false } = 
 }
 
 try {
-  start(["node_modules/wrangler/bin/wrangler.js", "dev", "--config", "backend/wrangler.browser-test.toml", "--port", "8787"]);
+  start(["node_modules/wrangler/bin/wrangler.js", "dev", "--config", "backend/wrangler.browser-test.toml", "--port", "8791"]);
   start(["node_modules/http-server/bin/http-server", ".", "-p", "8788", "-c-1"]);
   await waitFor(apiBase + "/api/health");
   await waitFor(webBase);
