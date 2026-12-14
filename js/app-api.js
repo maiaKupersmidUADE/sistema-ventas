@@ -3,7 +3,7 @@ const API_BASE = window.API_BASE_URL || "http://localhost:8787";
 const $ = id => document.getElementById(id);
 const money = n => new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0}).format(Number(n)||0);
 const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let categories=[],products=[],cart=[],sales=[],cashSessions=[],cashSession=null,businessProfile={},cat="Todos",editing=null,user=null,tenant=null;
+let categories=[],products=[],cart=[],cashSessions=[],cashSession=null,businessProfile={},cat="Todos",editing=null,user=null,tenant=null;
 let pendingRequestId=null;
 const pm=new bootstrap.Modal($("productModal"));
 const paym=new bootstrap.Modal($("payModal"));
@@ -123,12 +123,13 @@ function renderCash(){
  $("cashAction").textContent=open?"Cerrar caja":"Abrir caja";
  $("openingControls").hidden=open;$("withdrawControls").hidden=!open;
  $("cashTop").textContent=open?"● Caja abierta":"● Caja cerrada";
- $("cashSales").textContent=sales.filter(s=>s.status==="confirmed").length;
- $("cashTotal").textContent=money(sales.filter(s=>s.status==="confirmed").reduce((n,s)=>n+s.totalArs,0));
+ $("cashSales").textContent=cashSession?.salesCount||0;
+ $("cashTotal").textContent=money(cashSession?.salesTotal||0);
  $("cashExpected").textContent=money(cashSession?.expectedAmount||0);
  $("withdrawTotal").textContent=money(cashSession?.withdrawals||0);
  const methods=[["cash","Efectivo"],["debit","Débito"],["credit","Crédito"],["transfer","Transferencia"]];
- $("paymentBreakdown").innerHTML=methods.map(([key,label])=>'<p>'+label+'<b>'+money(sales.filter(s=>s.status==="confirmed"&&s.paymentMethod===key).reduce((n,s)=>n+s.totalArs,0))+'</b></p>').join("");
+ const totals={cash:cashSession?.cashSales||0,debit:cashSession?.debitSales||0,credit:cashSession?.creditSales||0,transfer:cashSession?.transferSales||0};
+ $("paymentBreakdown").innerHTML=methods.map(([key,label])=>'<p>'+label+'<b>'+money(totals[key])+'</b></p>').join("");
  $("turnLabel").textContent=cashSession?.shift==="night"?"Noche":"Día";
  $("cashAction").disabled=open&&!["owner","admin","manager"].includes(user?.role);$("withdrawAction").disabled=!open;
 }
@@ -139,8 +140,8 @@ function renderHistory(){
  }).join("")||'<tr><td colspan="8" class="text-center text-secondary p-4">Todavía no hay cajas registradas.</td></tr>';
 }
 async function refreshAll(){
- const [cats,prods,cash,salesData,history,profileData]=await Promise.all([
-  api("/api/categories"),api("/api/products"),api("/api/cash/current"),api("/api/sales?limit=100"),api("/api/cash/history"),api("/api/business-profile")
+ const [cats,prods,cash,history,profileData]=await Promise.all([
+  api("/api/categories"),api("/api/products"),api("/api/cash/current"),api("/api/cash/history"),api("/api/business-profile")
  ]);
  categories=cats.categories||[];
  businessProfile=profileData.profile||{};
@@ -149,7 +150,7 @@ async function refreshAll(){
  products=(prods.products||[]).filter(p=>p.active!==0).map(p=>({id:p.id,name:p.name,categoryId:p.categoryId,cat:p.categoryName,subcat:p.description||"",price:p.priceArs,stock:p.stockQuantity}));
  cart=cart.map(row=>{const latest=products.find(p=>p.id===row.id);return latest?{...latest,qty:row.qty}:null;}).filter(Boolean);
  cashSession=cash.cashSession?{...cash.cashSession,shift:cash.cashSession.shift}:null;
- sales=salesData.sales||[];cashSessions=history.cashSessions||[];
+ cashSessions=history.cashSessions||[];
  renderProducts();renderCart();renderManage();renderCash();renderHistory();
 }
 function renderBusinessProfile(){
