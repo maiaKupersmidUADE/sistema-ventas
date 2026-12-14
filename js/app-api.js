@@ -31,6 +31,12 @@ function showApp(){
  document.documentElement.classList.remove("api-mode");
  $("crumb").textContent="Ventas / Nueva venta";
  $("cashTop").textContent=tenant?.name||"Comercio";
+ const brandName=tenant?.name||"Comercio";
+ const brandTitle=document.querySelector(".brand strong");
+ const mobileBrand=document.querySelector(".mobile-brand b");
+ if(brandTitle)brandTitle.textContent=brandName;
+ if(mobileBrand)mobileBrand.textContent=brandName;
+ document.title=brandName+" | Mostrador";
  $("loginUserLabel").textContent=user?.fullName||user?.email||"Usuario";
  document.body.classList.add("connected-session");
  const canManageCatalog=["owner","admin","manager"].includes(user?.role);
