@@ -64,6 +64,11 @@ try {
 
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
+  await page.route("**/js/config.js", route => route.fulfill({
+    status: 200,
+    contentType: "application/javascript",
+    body: `window.API_BASE_URL = "${apiBase}";`
+  }));
   await page.goto(webBase + "/?api=1");
   await page.locator("#loginScreen:not([hidden])").waitFor();
   await page.locator("#loginTenant").fill("pepinos-browser-test");
