@@ -44,12 +44,15 @@ La base local D1 es independiente de cualquier base remota. No se crea ni modifi
 Las pruebas usan bases D1 locales exclusivas (`gestion-comercios-api-test` y `gestion-comercios-browser-test`) y puertos separados (8789–8792). No utilizan ni borran la base local de Pepinos y pueden ejecutarse aunque `npm run dev` esté levantado.
 
 - `npm run check`: sintaxis, referencias del frontend y migraciones.
+- `npm run db:backup:local`: exporta la base local de Pepinos a `backups/` en formato SQL. Los archivos de respaldo quedan excluidos de Git porque pueden contener datos comerciales.
 - `npm run test:api`: prueba de integración de API; prepara y limpia únicamente su base de pruebas.
 - `npx playwright install chromium`: instalar Chromium una sola vez para pruebas de navegador.
 - `npm run test:browser`: recorrido de interfaz en una base y puertos aislados.
 - `npm run test:all`: ejecuta todas las validaciones anteriores.
 
 Las pruebas reinician sus propias bases de datos de prueba antes de cada ejecución. No cambies sus nombres para apuntarlos a la base del comercio.
+
+Consultar [PILOT_CHECKLIST.md](PILOT_CHECKLIST.md) para el recorrido de prueba en el comercio.
 
 ## Importante
 
