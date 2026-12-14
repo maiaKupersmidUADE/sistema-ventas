@@ -261,8 +261,8 @@ $("payForm").onsubmit=async e=>{
  const submit=e.submitter;if(submit)submit.disabled=true;
  try{
   const result=await api("/api/sales",{method:"POST",body:JSON.stringify(payload)});
-  const detail=await api("/api/sales?id="+encodeURIComponent(result.sale.id));
-  const print=$("print").checked;const completed=detail.sale;
+  const completed=result.duplicate?(await api("/api/sales?id="+encodeURIComponent(result.sale.id))).sale:result.sale;
+  const print=$("print").checked;
   cart=[];pendingRequestId=null;$("saleNotes").value="";resetAdjustments();paym.hide();note("Venta confirmada correctamente.");
   try{await refreshAll();}catch(error){note("La venta quedó confirmada, pero no se pudo actualizar la pantalla. Recargá los datos. "+error.message);}
   if(print)printSale(completed);
