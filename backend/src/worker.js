@@ -565,7 +565,17 @@ async function handleSales(request, env, user) {
         if (String(error?.message || '').toLowerCase().includes('check constraint')) return json({ error: 'Stock insuficiente para completar la venta.' }, 409);
         throw error;
     }
-    return json({ sale: { id: saleId, totalArs, subtotalArs, discountArs, extraArs, paymentMethod: body.paymentMethod, receivedArs, changeArs, notes: (body.notes || '').trim() || null, status: 'confirmed' } }, 201);
+    const created = await env.DB.prepare('SELECT created_at AS createdAt FROM sales WHERE id = ? AND tenant_id = ?').bind(saleId, user.tenant_id).first();
+    return json({ sale: {
+        id: saleId, totalArs, subtotalArs, discountArs, extraArs,
+        paymentMethod: body.paymentMethod, receivedArs, changeArs,
+        notes: (body.notes || '').trim() || null, createdAt: created?.createdAt,
+        items: saleLines.map(line => ({
+            name: line.product.name, unitPriceArs: line.product.price_ars,
+            quantity: line.quantity, lineTotalArs: line.lineTotalArs
+        })),
+        status: 'confirmed'
+    } }, 201);
 }
 
 export default {
