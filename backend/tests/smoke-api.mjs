@@ -55,6 +55,20 @@ try {
   assert.equal(me.data.user.role, "owner");
   assert.equal(me.data.tenant.slug, "integracion");
 
+  const profileSaved = await request("/api/business-profile", {
+    method: "PATCH",
+    body: {
+      commercialName: "Rotisería de prueba", legalName: "Prueba SRL",
+      cuit: "20-12345678-9", address: "Calle 123, Buenos Aires",
+      ivaCondition: "Responsable inscripto", phone: "1112345678",
+      email: "contacto@example.test"
+    }
+  });
+  assert.equal(profileSaved.status, 200, JSON.stringify(profileSaved.data));
+  const profile = await request("/api/business-profile");
+  assert.equal(profile.data.profile.commercialName, "Rotisería de prueba");
+  assert.equal(profile.data.profile.cuit, "20-12345678-9");
+
   const category = await request("/api/categories", {
     method: "POST", body: { name: "Empanadas" }
   });
@@ -76,7 +90,7 @@ try {
   const saleBody = {
     requestId: "sale_integration_001",
     items: [{ productId, quantity: 2 }],
-    discountArs: 500, extraArs: 200, paymentMethod: "cash", receivedArs: 3000
+    discountArs: 500, extraArs: 200, paymentMethod: "cash", receivedArs: 3000, notes: "Sin cebolla"
   };
   const sale = await request("/api/sales", { method: "POST", body: saleBody });
   assert.equal(sale.status, 201, JSON.stringify(sale.data));
@@ -108,7 +122,7 @@ try {
 
   const detail = await request("/api/sales?id=" + encodeURIComponent(sale.data.sale.id));
   assert.equal(detail.status, 200);
-  assert.equal(detail.data.sale.items.length, 1);
+  assert.equal(detail.data.sale.items.length, 1);\n  assert.equal(detail.data.sale.notes, "Sin cebolla");
 
   const voided = await request("/api/sales/void", {
     method: "POST", body: { saleId: sale.data.sale.id, reason: "Prueba de anulación" }
