@@ -347,10 +347,25 @@ async function handleCash(request, env, user, action) {
         const totals = await env.DB.prepare(`
             SELECT
                 COALESCE(SUM(CASE WHEN s.payment_method = 'cash' AND s.status = 'confirmed' THEN s.total_ars ELSE 0 END), 0) AS cashSales,
+                COALESCE(SUM(CASE WHEN s.status = 'confirmed' THEN s.total_ars ELSE 0 END), 0) AS salesTotal,
+                COUNT(CASE WHEN s.status = 'confirmed' THEN 1 END) AS salesCount,
+                COALESCE(SUM(CASE WHEN s.payment_method = 'debit' AND s.status = 'confirmed' THEN s.total_ars ELSE 0 END), 0) AS debitSales,
+                COALESCE(SUM(CASE WHEN s.payment_method = 'credit' AND s.status = 'confirmed' THEN s.total_ars ELSE 0 END), 0) AS creditSales,
+                COALESCE(SUM(CASE WHEN s.payment_method = 'transfer' AND s.status = 'confirmed' THEN s.total_ars ELSE 0 END), 0) AS transferSales,
                 COALESCE((SELECT SUM(amount_ars) FROM cash_movements WHERE tenant_id = ? AND cash_session_id = ? AND type = 'withdrawal'), 0) AS withdrawals
             FROM sales s WHERE s.tenant_id = ? AND s.cash_session_id = ?
         `).bind(user.tenant_id, session.id, user.tenant_id, session.id).first();
-        return json({ cashSession: { ...session, cashSales: totals.cashSales, withdrawals: totals.withdrawals, expectedAmount: session.opening_amount_ars + totals.cashSales - totals.withdrawals } });
+        return json({ cashSession: {
+            ...session,
+            cashSales: totals.cashSales,
+            salesTotal: totals.salesTotal,
+            salesCount: totals.salesCount,
+            debitSales: totals.debitSales,
+            creditSales: totals.creditSales,
+            transferSales: totals.transferSales,
+            withdrawals: totals.withdrawals,
+            expectedAmount: session.opening_amount_ars + totals.cashSales - totals.withdrawals
+        } });
     }
     if (action === 'open' && request.method === 'POST') {
         const body = await readJson(request);
