@@ -1,6 +1,6 @@
 # Despliegue online de Mostrador
 
-Esta guía prepara el paso desde desarrollo local a una prueba online. No publiques el sistema con datos reales hasta completar la lista de seguridad y validación.
+Esta guía prepara el paso desde desarrollo local a una prueba online. Revisá también [SECURITY_REVIEW.md](SECURITY_REVIEW.md): documenta los controles observados y los bloqueantes pendientes. No publiques el sistema con datos reales hasta completar la lista de seguridad y validación.
 
 ## Arquitectura de publicación
 
