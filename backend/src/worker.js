@@ -223,8 +223,8 @@ async function handleBusinessProfile(request, env, user) {
         fields.legalName.length > 120 || fields.cuit.length > 20 ||
         fields.address.length > 180 || fields.ivaCondition.length > 60 ||
         fields.phone.length > 40 || fields.email.length > 120 ||
-        (fields.email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(fields.email)) ||
-        (fields.cuit && !/^\\d{2}-?\\d{8}-?\\d$/.test(fields.cuit))) {
+        (fields.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email)) ||
+        (fields.cuit && !/^\d{2}-?\d{8}-?\d$/.test(fields.cuit))) {
         return json({ error: 'Revisá los datos. El nombre comercial es obligatorio; el CUIT debe tener 11 dígitos y el email debe ser válido.' }, 400);
     }
     await env.DB.prepare(`
