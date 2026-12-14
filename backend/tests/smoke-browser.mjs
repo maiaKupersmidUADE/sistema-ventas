@@ -39,7 +39,7 @@ async function api(path, { method = "GET", body, auth = true, setup = false } = 
 
 try {
   start(["node_modules/wrangler/bin/wrangler.js", "dev", "--config", "backend/wrangler.browser-test.toml", "--port", "8791"]);
-  start(["node_modules/http-server/bin/http-server", ".", "-p", "8788", "-c-1"]);
+  start(["node_modules/http-server/bin/http-server", ".", "-p", "8792", "-c-1"]);
   await waitFor(apiBase + "/api/health");
   await waitFor(webBase);
 
