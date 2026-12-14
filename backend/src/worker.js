@@ -280,7 +280,23 @@ async function handleCash(request, env, user, action) {
             ORDER BY c.opened_at DESC
             LIMIT 100
         `).bind(user.tenant_id).all();
-        return json({ cashSessions: rows.results || [] });
+        const movements = await env.DB.prepare(`
+            SELECT id, cash_session_id AS cashSessionId, amount_ars AS amountArs,
+                   reason, created_at AS createdAt
+            FROM cash_movements
+            WHERE tenant_id = ? AND type = 'withdrawal'
+            ORDER BY created_at DESC
+        `).bind(user.tenant_id).all();
+        const withdrawalsBySession = new Map();
+        for (const movement of movements.results || []) {
+            const list = withdrawalsBySession.get(movement.cashSessionId) || [];
+            list.push(movement);
+            withdrawalsBySession.set(movement.cashSessionId, list);
+        }
+        return json({ cashSessions: (rows.results || []).map(session => ({
+            ...session,
+            withdrawalDetails: withdrawalsBySession.get(session.id) || []
+        })) });
     }
     if (action === 'current' && request.method === 'GET') {
         const session = await getOpenCash(env, user.tenant_id);
