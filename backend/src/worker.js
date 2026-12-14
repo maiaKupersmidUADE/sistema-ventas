@@ -599,7 +599,10 @@ export default {
                 response = await handleMe(request, env);
             } else if (url.pathname === "/api/auth/logout" && request.method === "POST") {
                 response = await handleLogout(request, env);
-            } else if (url.pathname === '/api/business-profile') {\n                const user = await currentUser(request, env);\n                response = user ? await handleBusinessProfile(request, env, user) : json({ error: 'Sesión requerida.' }, 401);\n            } else if (url.pathname === '/api/categories') {
+            } else if (url.pathname === '/api/business-profile') {
+                const user = await currentUser(request, env);
+                response = user ? await handleBusinessProfile(request, env, user) : json({ error: 'Sesión requerida.' }, 401);
+            } else if (url.pathname === '/api/categories') {
                 const user = await currentUser(request, env);
                 response = user ? await handleCategories(request, env, user) : json({ error: 'Sesión requerida.' }, 401);
             } else if (url.pathname === '/api/products') {
