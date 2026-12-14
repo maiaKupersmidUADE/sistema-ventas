@@ -20,7 +20,7 @@ Este repositorio contiene el frontend inicial del punto de venta de Pepinos y la
 
 ## Backend
 
-La base incluye autenticación, categorías, productos, ventas y caja. El modo conectado integra login, catálogo, ventas, retiros, cierres, historial y anulación controlada. CI ejecuta pruebas de API contra D1 local y un recorrido real con Chromium: login, catálogo, carrito, pago, edición de productos, creación de categorías, retiros, historial, anulación, cierre de caja y cierre de sesión. También verifica reintentos idempotentes, stock insuficiente y aislamiento de membresías. Aún falta la revisión manual de tamaños de pantalla y permisos con distintos perfiles.
+La base incluye autenticación, categorías, productos, ventas y caja. El modo conectado integra login, catálogo, ventas, retiros, cierres, historial y anulación controlada. CI ejecuta pruebas de API y un recorrido real con Chromium en bases D1 locales aisladas del comercio: login, catálogo, carrito, pago, edición de productos, creación de categorías, retiros, historial, anulación, cierre de caja y cierre de sesión. También verifica reintentos idempotentes, stock insuficiente y aislamiento de membresías. Aún falta la revisión manual de tamaños de pantalla y permisos con distintos perfiles.
 
 Consultar [backend/API.md](backend/API.md) para los contratos de las rutas, [backend/wrangler.toml](backend/wrangler.toml) y [ARCHITECTURE.md](ARCHITECTURE.md) antes de configurar el despliegue.
 
@@ -38,6 +38,18 @@ La interfaz conectada ya está preparada en modo opt-in. Para levantar el entorn
 7. Abrí [http://localhost:8788/?api=1](http://localhost:8788/?api=1) e iniciá sesión.
 
 La base local D1 es independiente de cualquier base remota. No se crea ni modifica una base de producción con estos comandos. El modo de demostración original sigue disponible abriendo `http://localhost:8788/` sin `?api=1`.
+
+## Pruebas automatizadas
+
+Las pruebas usan bases D1 locales exclusivas (`gestion-comercios-api-test` y `gestion-comercios-browser-test`) y puertos separados (8789–8792). No utilizan ni borran la base local de Pepinos y pueden ejecutarse aunque `npm run dev` esté levantado.
+
+- `npm run check`: sintaxis, referencias del frontend y migraciones.
+- `npm run test:api`: prueba de integración de API; prepara y limpia únicamente su base de pruebas.
+- `npx playwright install chromium`: instalar Chromium una sola vez para pruebas de navegador.
+- `npm run test:browser`: recorrido de interfaz en una base y puertos aislados.
+- `npm run test:all`: ejecuta todas las validaciones anteriores.
+
+Las pruebas reinician sus propias bases de datos de prueba antes de cada ejecución. No cambies sus nombres para apuntarlos a la base del comercio.
 
 ## Importante
 
