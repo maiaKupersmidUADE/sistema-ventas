@@ -10,3 +10,4 @@ migrations_dir = "migrations"
 
 [vars]
 APP_ORIGIN = "http://localhost:8790"
+SETUP_SECRET = "integration-test-secret"
