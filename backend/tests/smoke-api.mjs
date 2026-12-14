@@ -49,7 +49,7 @@ try {
   assert.equal(rejectedOrigin.status, 403, "Un origen no autorizado no debe poder modificar datos.");
 
   const rejectedSetup = await request("/api/setup/initial", {
-    method: "POST", auth: false, setup: true,
+    method: "POST", auth: false,
     body: {
       tenantName: "No autorizado", slug: "no-autorizado",
       email: "attacker@example.test", fullName: "Attacker",
