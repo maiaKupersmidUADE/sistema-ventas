@@ -11,8 +11,8 @@ const child = spawn(process.execPath, [
 ], { stdio: "ignore", detached: !isWindows });
 
 let cookie = "";
-async function request(path, { method = "GET", body, auth = true, setup = false } = {}) {
-  const headers = { Origin: origin };
+async function request(path, { method = "GET", body, auth = true, setup = false, requestOrigin = origin } = {}) {
+  const headers = { Origin: requestOrigin };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (auth && cookie) headers.Cookie = cookie;
   if (setup) headers["X-Setup-Secret"] = setupSecret;
@@ -39,6 +39,25 @@ async function waitForServer() {
 try {
   await waitForServer();
 
+  const unauthenticated = await request("/api/auth/me", { auth: false });
+  assert.equal(unauthenticated.status, 401, "Una sesión ausente no debe acceder a datos privados.");
+
+  const rejectedOrigin = await request("/api/categories", {
+    method: "POST", auth: false, requestOrigin: "https://sitio-no-autorizado.example",
+    body: { name: "No debe crearse" }
+  });
+  assert.equal(rejectedOrigin.status, 403, "Un origen no autorizado no debe poder modificar datos.");
+
+  const rejectedSetup = await request("/api/setup/initial", {
+    method: "POST", auth: false, setup: true,
+    body: {
+      tenantName: "No autorizado", slug: "no-autorizado",
+      email: "attacker@example.test", fullName: "Attacker",
+      password: "ClaveSeguraIntegracion123!"
+    }
+  });
+  assert.equal(rejectedSetup.status, 401, "El alta inicial debe exigir el secreto de configuración.");
+
   const setup = await request("/api/setup/initial", {
     method: "POST", auth: false, setup: true,
     body: {
@@ -49,6 +68,22 @@ try {
   });
   assert.equal(setup.status, 201, JSON.stringify(setup.data));
   assert.ok(cookie, "El alta inicial debe crear una cookie de sesión.");
+
+  const repeatedSetup = await request("/api/setup/initial", {
+    method: "POST", auth: false, setup: true,
+    body: {
+      tenantName: "Segundo comercio", slug: "segundo",
+      email: "second@example.test", fullName: "Second Owner",
+      password: "ClaveSeguraIntegracion123!"
+    }
+  });
+  assert.equal(repeatedSetup.status, 409, "El alta inicial no debe poder repetirse.");
+
+  const invalidLogin = await request("/api/auth/login", {
+    method: "POST", auth: false,
+    body: { tenantSlug: "integracion", email: "owner@example.test", password: "incorrecta" }
+  });
+  assert.equal(invalidLogin.status, 401, "Las credenciales incorrectas deben rechazarse.");
 
   const me = await request("/api/auth/me");
   assert.equal(me.status, 200);
