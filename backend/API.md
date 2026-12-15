@@ -2,6 +2,10 @@
 
 Base local del Worker: `http://localhost:8787`. El frontend conectado se abre con `?api=1` y usa `http://localhost:8787` por defecto. Todas las rutas privadas obtienen el comercio desde la sesión; el cliente no envía `tenant_id`.
 
+## Estado del servicio
+
+- `GET /api/health`: comprueba que el Worker responde y que puede ejecutar una consulta en D1. Devuelve `200` cuando ambos están disponibles y `503` si la base no responde. No requiere autenticación.
+
 ## Autenticación
 
 - `POST /api/setup/initial`: crea el primer comercio y su usuario owner. Requiere header `X-Setup-Secret`; solo funciona si todavía no existe ningún comercio.
