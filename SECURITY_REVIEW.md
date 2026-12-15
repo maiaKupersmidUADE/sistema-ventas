@@ -18,7 +18,8 @@ Revisión estática del Worker, esquema/migraciones, pruebas de integración y d
 - Hay una restricción para una sola caja abierta por comercio y una clave única de idempotencia por comercio.
 - La API vuelve a consultar productos y precios en el servidor al confirmar una venta.
 - Las contraseñas se derivan con PBKDF2-SHA-256 y salt aleatorio.
-- La prueba de API ahora comprueba sesión ausente, origen no autorizado, secreto de alta incorrecto, alta inicial concurrente/repetida y credenciales incorrectas.
+- La prueba de API comprueba sesión ausente, origen no autorizado, secreto de alta incorrecto, alta inicial concurrente/repetida y credenciales incorrectas.
+- La integración de API crea dos comercios aislados y comprueba que una sesión no pueda listar datos ajenos, consultar ni anular ventas ajenas o modificar productos de otro comercio.
 - El alta inicial reclama un bloqueo singleton dentro de la misma transacción que crea el primer comercio, evitando que solicitudes concurrentes creen más de un comercio inicial.
 
 ## Riesgos y trabajo pendiente antes de datos reales
@@ -30,7 +31,7 @@ Revisión estática del Worker, esquema/migraciones, pruebas de integración y d
 3. **Sin administración completa de usuarios y membresías.** No existe flujo de invitación, alta, baja, cambio de rol ni revocación de todas las sesiones de un usuario desde una pantalla administrativa.
 4. **Sin política de backups remotos comprobada.** Configurar exportaciones automáticas cifradas a un destino independiente, retención, alertas y ejercicios documentados de restauración.
 5. **Sin observabilidad operativa suficiente.** Incorporar alertas por errores 5xx, fallas de login, indisponibilidad y fallas de backups; evitar registrar contraseñas, tokens o datos sensibles.
-6. **Sin pruebas completas de aislamiento de extremo a extremo.** Las restricciones SQL y filtros por tenant están presentes, pero falta un escenario de integración que cree dos comercios y demuestre que sesiones de uno no pueden leer, modificar, anular ni asociar recursos del otro a través de todos los endpoints.
+6. **Cobertura de aislamiento todavía parcial.** La integración ya crea dos comercios y verifica listados, consulta/anulación de ventas y modificación de productos entre sesiones. Falta extender los casos al resto de endpoints y a asociaciones inválidas en operaciones más complejas.
 7. **Sin prueba de carga/concurrencia.** Probar ventas simultáneas, dos aperturas de caja, cierre concurrente con ventas y reintentos HTTP.
 8. **Sin despliegue productivo verificado.** Crear staging separado de producción, configurar dominios HTTPS, secretos, D1 remoto, CORS y cookies; ejecutar migraciones y pruebas de humo antes de liberar.
 
