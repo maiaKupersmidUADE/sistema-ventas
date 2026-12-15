@@ -138,13 +138,20 @@ async function handleSetup(request, env) {
     const userId = randomId();
     const salt = randomToken();
     const passwordHash = await hashPassword(password, salt);
-    await env.DB.batch([
-        env.DB.prepare("INSERT INTO tenants (id, name, slug) VALUES (?, ?, ?)").bind(tenantId, tenantName, slug),
-        env.DB.prepare("INSERT INTO users (id, email, full_name, password_hash, password_salt, password_iterations) VALUES (?, ?, ?, ?, ?, ?)")
-            .bind(userId, email, fullName, passwordHash, salt, PASSWORD_ITERATIONS),
-        env.DB.prepare("INSERT INTO memberships (id, tenant_id, user_id, role) VALUES (?, ?, ?, 'owner')")
-            .bind(randomId(), tenantId, userId)
-    ]);
+    try {
+        await env.DB.batch([
+            env.DB.prepare("INSERT INTO bootstrap_state (id) VALUES (1)"),
+            env.DB.prepare("INSERT INTO tenants (id, name, slug) VALUES (?, ?, ?)").bind(tenantId, tenantName, slug),
+            env.DB.prepare("INSERT INTO users (id, email, full_name, password_hash, password_salt, password_iterations) VALUES (?, ?, ?, ?, ?, ?)")
+                .bind(userId, email, fullName, passwordHash, salt, PASSWORD_ITERATIONS),
+            env.DB.prepare("INSERT INTO memberships (id, tenant_id, user_id, role) VALUES (?, ?, ?, 'owner')")
+                .bind(randomId(), tenantId, userId)
+        ]);
+    } catch (error) {
+        const initialized = await env.DB.prepare("SELECT id FROM bootstrap_state WHERE id = 1").first();
+        if (initialized) return json({ error: "La configuración inicial ya fue realizada." }, 409);
+        throw error;
+    }
     const token = await createSession(env.DB, userId, tenantId);
     return json({ ok: true, tenant: { id: tenantId, name: tenantName, slug }, user: { id: userId, email, fullName, role: "owner" } }, 201, {
         "Set-Cookie": cookie(token, SESSION_DAYS * 86400)
