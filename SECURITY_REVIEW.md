@@ -18,7 +18,7 @@ Revisión estática del Worker, esquema/migraciones, pruebas de integración y d
 - Hay una restricción para una sola caja abierta por comercio y una clave única de idempotencia por comercio.
 - La API vuelve a consultar productos y precios en el servidor al confirmar una venta.
 - Las contraseñas se derivan con PBKDF2-SHA-256 y salt aleatorio.
-- La prueba de API ahora comprueba sesión ausente, origen no autorizado, secreto de alta incorrecto, alta inicial repetida y credenciales incorrectas.
+- La prueba de API ahora comprueba sesión ausente, origen no autorizado, secreto de alta incorrecto, alta inicial concurrente/repetida y credenciales incorrectas.
 - El alta inicial reclama un bloqueo singleton dentro de la misma transacción que crea el primer comercio, evitando que solicitudes concurrentes creen más de un comercio inicial.
 
 ## Riesgos y trabajo pendiente antes de datos reales
