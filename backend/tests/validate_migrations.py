@@ -11,6 +11,16 @@ indexes = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE ty
 assert {"idx_sales_tenant_request", "idx_cash_one_open_per_tenant", "idx_sales_tenant_cash"}.issubset(indexes)
 triggers = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'trigger'")}
 assert {"sessions_require_membership_insert", "sales_require_membership_insert", "cash_movements_require_membership_insert", "audit_log_require_membership_insert", "sales_require_open_cash_insert", "cash_movements_require_open_cash_insert"}.issubset(triggers)
+tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+assert "bootstrap_state" in tables
+
+db.execute("INSERT INTO bootstrap_state (id) VALUES (1)")
+try:
+    db.execute("INSERT INTO bootstrap_state (id) VALUES (1)")
+    raise AssertionError("Se permitió reclamar dos veces la configuración inicial.")
+except sqlite3.IntegrityError:
+    pass
+
 sale_columns = {row[1] for row in db.execute("PRAGMA table_info(sales)")}
 assert {"voided_by", "voided_at", "void_reason", "notes"}.issubset(sale_columns)
 tenant_columns = {row[1] for row in db.execute("PRAGMA table_info(tenants)")}
