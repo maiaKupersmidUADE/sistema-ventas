@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { createServer } from "node:net";
 import assert from "node:assert/strict";
 
@@ -21,10 +21,10 @@ const child = spawn(process.execPath, [
 ], { stdio: "ignore", detached: !isWindows });
 
 let cookie = "";
-async function request(path, { method = "GET", body, auth = true, setup = false, requestOrigin = origin } = {}) {
+async function request(path, { method = "GET", body, auth = true, setup = false, requestOrigin = origin, sessionCookie = cookie } = {}) {
   const headers = { Origin: requestOrigin };
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  if (auth && cookie) headers.Cookie = cookie;
+  if (auth && sessionCookie) headers.Cookie = sessionCookie;
   if (setup) headers["X-Setup-Secret"] = setupSecret;
   const response = await fetch(base + path, {
     method, headers, body: body === undefined ? undefined : JSON.stringify(body)
@@ -84,6 +84,7 @@ try {
   assert.ok(setup, "Una sola solicitud concurrente debe crear el comercio inicial.");
   assert.deepEqual(setupResults.map(result => result.status).sort(), [201, 409]);
   assert.ok(cookie, "El alta inicial debe crear una cookie de sesión.");
+  const primaryCookie = cookie;
 
   const repeatedSetup = await request("/api/setup/initial", {
     method: "POST", auth: false, setup: true,
@@ -94,6 +95,12 @@ try {
     }
   });
   assert.equal(repeatedSetup.status, 409, "El alta inicial no debe poder repetirse.");
+
+  execFileSync(process.execPath, [
+    "node_modules/wrangler/bin/wrangler.js", "d1", "execute",
+    "gestion-comercios-api-test", "--local", "--config", "backend/wrangler.api-test.toml",
+    "--file", "backend/tests/seed_second_tenant.sql"
+  ], { stdio: "pipe" });
 
   const invalidLogin = await request("/api/auth/login", {
     method: "POST", auth: false,
@@ -210,6 +217,38 @@ try {
   });
   assert.equal(saleAfterClose.status, 409);
 
+  const secondLogin = await request("/api/auth/login", {
+    method: "POST", auth: false,
+    body: { tenantSlug: "segundo-comercio", email: "owner@segundo.example.test", password: "SecondTenantPassword123!" }
+  });
+  assert.equal(secondLogin.status, 200, JSON.stringify(secondLogin.data));
+  const secondCookie = cookie;
+  const secondCatalog = await request("/api/products", { sessionCookie: secondCookie });
+  assert.equal(secondCatalog.status, 200);
+  assert.deepEqual(secondCatalog.data.products.map(item => item.id), ["product-second"]);
+
+  const firstCatalogFromSecond = await request("/api/products", { sessionCookie: secondCookie });
+  assert.equal(firstCatalogFromSecond.data.products.some(item => item.id === productId), false,
+    "El catálogo del segundo comercio no debe incluir productos del primero.");
+  const foreignSale = await request("/api/sales?id=" + encodeURIComponent(confirmedSale.data.sale.id), {
+    sessionCookie: secondCookie
+  });
+  assert.equal(foreignSale.status, 404, "Una sesión no debe poder consultar ventas de otro comercio.");
+  const foreignVoid = await request("/api/sales/void", {
+    method: "POST", sessionCookie: secondCookie,
+    body: { saleId: confirmedSale.data.sale.id, reason: "Intento entre comercios" }
+  });
+  assert.equal(foreignVoid.status, 404, "Una sesión no debe poder anular ventas de otro comercio.");
+  const foreignProductUpdate = await request("/api/products?id=product-second", {
+    method: "PATCH", sessionCookie: primaryCookie,
+    body: { name: "Producto manipulado", priceArs: 1 }
+  });
+  assert.equal(foreignProductUpdate.status, 404, "Una sesión no debe poder modificar productos de otro comercio.");
+  const secondProductAfterAttempt = await request("/api/products", { sessionCookie: secondCookie });
+  assert.equal(secondProductAfterAttempt.data.products[0].name, "Producto del segundo comercio");
+
+  cookie = primaryCookie;
+
   const logout = await request("/api/auth/logout", { method: "POST", body: {} });
   assert.equal(logout.status, 200);
   const afterLogout = await request("/api/auth/me");
@@ -224,7 +263,7 @@ try {
   assert.equal(afterLogin.status, 200);
 
   await request("/api/auth/logout", { method: "POST", body: {} });
-  console.log("API integration: setup, login, sesión, catálogo, caja, venta, idempotencia, stock, anulación, cierre y logout: OK.");
+  console.log("API integration: setup, login, sesión, aislamiento entre comercios, catálogo, caja, venta, idempotencia, stock, anulación, cierre y logout: OK.");
 } finally {
   if (child.pid && !isWindows) {
     try { process.kill(-child.pid, "SIGTERM"); } catch { child.kill("SIGTERM"); }
