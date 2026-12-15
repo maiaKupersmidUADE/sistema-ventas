@@ -4,8 +4,18 @@ import sqlite3
 root = pathlib.Path(__file__).resolve().parents[1]
 db = sqlite3.connect(":memory:")
 
-for migration in sorted((root / "migrations").glob("*.sql")):
+migrations = sorted((root / "migrations").glob("*.sql"))
+for migration in migrations:
     db.executescript(migration.read_text(encoding="utf-8"))
+
+# Existing databases with a tenant must be marked as already bootstrapped by migration 0007.
+legacy_db = sqlite3.connect(":memory:")
+for migration in migrations:
+    if migration.name != "0007_atomic_initial_setup.sql":
+        legacy_db.executescript(migration.read_text(encoding="utf-8"))
+legacy_db.execute("INSERT INTO tenants (id, name, slug) VALUES ('legacy-tenant', 'Comercio existente', 'existente')")
+legacy_db.executescript((root / "migrations" / "0007_atomic_initial_setup.sql").read_text(encoding="utf-8"))
+assert legacy_db.execute("SELECT COUNT(*) FROM bootstrap_state WHERE id = 1").fetchone()[0] == 1
 
 indexes = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
 assert {"idx_sales_tenant_request", "idx_cash_one_open_per_tenant", "idx_sales_tenant_cash"}.issubset(indexes)
