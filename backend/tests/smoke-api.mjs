@@ -48,6 +48,9 @@ async function waitForServer() {
 
 try {
   await waitForServer();
+  const health = await request("/api/health", { auth: false });
+  assert.equal(health.status, 200);
+  assert.equal(health.data.database, "ok", "La API solo debe declararse saludable si D1 responde.");
 
   const unauthenticated = await request("/api/auth/me", { auth: false });
   assert.equal(unauthenticated.status, 401, "Una sesión ausente no debe acceder a datos privados.");
