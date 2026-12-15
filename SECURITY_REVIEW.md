@@ -1,6 +1,6 @@
 # Revisión de seguridad y preparación para piloto
 
-Última revisión del código: 2026-12-13.
+Última revisión del código: 2026-12-15.
 Rama revisada: `foundation/multi-tenant-backend`.
 
 ## Alcance
@@ -19,6 +19,7 @@ Revisión estática del Worker, esquema/migraciones, pruebas de integración y d
 - La API vuelve a consultar productos y precios en el servidor al confirmar una venta.
 - Las contraseñas se derivan con PBKDF2-SHA-256 y salt aleatorio.
 - La prueba de API ahora comprueba sesión ausente, origen no autorizado, secreto de alta incorrecto, alta inicial repetida y credenciales incorrectas.
+- El alta inicial reclama un bloqueo singleton dentro de la misma transacción que crea el primer comercio, evitando que solicitudes concurrentes creen más de un comercio inicial.
 
 ## Riesgos y trabajo pendiente antes de datos reales
 
