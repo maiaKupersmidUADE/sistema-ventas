@@ -9,3 +9,4 @@ DELETE FROM categories;
 DELETE FROM memberships;
 DELETE FROM users;
 DELETE FROM tenants;
+DELETE FROM bootstrap_state;
