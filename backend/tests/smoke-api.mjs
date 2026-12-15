@@ -68,15 +68,18 @@ try {
   });
   assert.equal(rejectedSetup.status, 401, "El alta inicial debe exigir el secreto de configuración.");
 
-  const setup = await request("/api/setup/initial", {
-    method: "POST", auth: false, setup: true,
-    body: {
-      tenantName: "Comercio integración", slug: "integracion",
-      email: "owner@example.test", fullName: "Owner Test",
-      password: "ClaveSeguraIntegracion123!"
-    }
-  });
-  assert.equal(setup.status, 201, JSON.stringify(setup.data));
+  const setupBody = {
+    tenantName: "Comercio integración", slug: "integracion",
+    email: "owner@example.test", fullName: "Owner Test",
+    password: "ClaveSeguraIntegracion123!"
+  };
+  const setupResults = await Promise.all([
+    request("/api/setup/initial", { method: "POST", auth: false, setup: true, body: setupBody }),
+    request("/api/setup/initial", { method: "POST", auth: false, setup: true, body: setupBody })
+  ]);
+  const setup = setupResults.find(result => result.status === 201);
+  assert.ok(setup, "Una sola solicitud concurrente debe crear el comercio inicial.");
+  assert.deepEqual(setupResults.map(result => result.status).sort(), [201, 409]);
   assert.ok(cookie, "El alta inicial debe crear una cookie de sesión.");
 
   const repeatedSetup = await request("/api/setup/initial", {
