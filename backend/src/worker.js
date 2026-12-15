@@ -612,7 +612,12 @@ export default {
             if (['POST', 'PATCH', 'DELETE'].includes(request.method) && !trustedOrigin(request, env)) {
                 response = json({ error: 'Origen no autorizado.' }, 403);
             } else if (url.pathname === "/api/health" && request.method === "GET") {
-                response = json({ ok: true, service: "gestion-api" });
+                try {
+                    await env.DB.prepare("SELECT 1 AS ok").first();
+                    response = json({ ok: true, service: "gestion-api", database: "ok" });
+                } catch {
+                    response = json({ ok: false, service: "gestion-api", database: "unavailable" }, 503);
+                }
             } else if (url.pathname === "/api/setup/initial" && request.method === "POST") {
                 response = await handleSetup(request, env);
             } else if (url.pathname === "/api/auth/login" && request.method === "POST") {
